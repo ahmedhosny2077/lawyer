@@ -1,0 +1,600 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}الفواتير - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    @keyframes countUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .count-animate {
+        animation: countUp 0.6s ease-out forwards;
+    }
+    @keyframes slideDown {
+        from { opacity: 0; max-height: 0; }
+        to { opacity: 1; max-height: 600px; }
+    }
+    .table-row-hover {
+        transition: all 0.2s ease;
+    }
+    .table-row-hover:hover {
+        background: linear-gradient(90deg, rgba(99,102,241,0.03) 0%, rgba(59,130,246,0.03) 100%);
+    }
+    .dark .table-row-hover:hover {
+        background: linear-gradient(90deg, rgba(99,102,241,0.08) 0%, rgba(59,130,246,0.08) 100%);
+    }
+    .filter-tag {
+        animation: countUp 0.3s ease-out forwards;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="{
+    showFilters: {% if request.GET.status or request.GET.client or request.GET.date_from or request.GET.date_to or request.GET.q %}true{% else %}false{% endif %},
+    statusDropdownOpen: false,
+    selectedStatus: '{{ request.GET.status|default:""|escapejs }}',
+    statusLabels: {
+        '': 'الكل',
+        'draft': 'مسودة',
+        'sent': 'مرسلة',
+        'paid': 'مدفوعة',
+        'partial': 'مدفوعة جزئياً',
+        'overdue': 'متأخرة',
+        'cancelled': 'ملغاة',
+        'refunded': 'مستردة'
+    },
+    statusColors: {
+        'draft': 'bg-gray-400',
+        'sent': 'bg-blue-500',
+        'paid': 'bg-emerald-500',
+        'partial': 'bg-amber-500',
+        'overdue': 'bg-red-500',
+        'cancelled': 'bg-slate-400',
+        'refunded': 'bg-purple-500'
+    }
+}" @click.away="statusDropdownOpen = false">
+
+    <!-- ============ Page Header ============ -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 dark:text-white">الفواتير</h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">إدارة ومتابعة جميع الفواتير والمدفوعات</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button @click="showFilters = !showFilters"
+                    :class="showFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-400' : 'border-slate-300 bg-white text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300'"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 border rounded-xl text-sm font-medium hover:shadow-sm transition-all duration-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                </svg>
+                فلترة
+            </button>
+            <a href="{% url 'invoices:create' %}"
+               class="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-l from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-xl text-sm font-medium transition-all duration-200 shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                إنشاء فاتورة
+            </a>
+        </div>
+    </div>
+
+    <!-- ============ Summary Cards ============ -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+        <!-- Total Invoices -->
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden group">
+            <div class="absolute -left-6 -bottom-6 w-24 h-24 rounded-full bg-blue-50 dark:bg-blue-500/5 group-hover:scale-110 transition-transform duration-500"></div>
+            <div class="relative flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">إجمالي الفواتير</p>
+                    <p class="text-3xl font-bold text-slate-900 dark:text-white mt-2 count-animate">{{ summary.total_count|default:"0" }}</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Paid -->
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden group">
+            <div class="absolute -left-6 -bottom-6 w-24 h-24 rounded-full bg-emerald-50 dark:bg-emerald-500/5 group-hover:scale-110 transition-transform duration-500"></div>
+            <div class="relative flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">مدفوعة</p>
+                    <p class="text-3xl font-bold text-emerald-600 dark:text-emerald-400 mt-2 count-animate">{{ summary.paid_count|default:"0" }}</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overdue -->
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden group">
+            <div class="absolute -left-6 -bottom-6 w-24 h-24 rounded-full bg-rose-50 dark:bg-rose-500/5 group-hover:scale-110 transition-transform duration-500"></div>
+            <div class="relative flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">متأخرة</p>
+                    <p class="text-3xl font-bold text-rose-600 dark:text-rose-400 mt-2 count-animate {% if summary.overdue_count and summary.overdue_count > 0 %}animate-pulse{% endif %}">{{ summary.overdue_count|default:"0" }}</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-rose-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Total Amount -->
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden group">
+            <div class="absolute -left-6 -bottom-6 w-24 h-24 rounded-full bg-amber-50 dark:bg-amber-500/5 group-hover:scale-110 transition-transform duration-500"></div>
+            <div class="relative flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">إجمالي المبالغ</p>
+                    <p class="text-3xl font-bold text-slate-900 dark:text-white mt-2 count-animate">
+                        {{ summary.total_amount|default:"0"|intcomma }}
+                        <span class="text-sm font-normal text-slate-400">{{ office_currency_symbol|default:"ر.س" }}</span>
+                    </p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ Search & Filter Panel ============ -->
+    <div x-show="showFilters" x-cloak
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0 -translate-y-2"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100 translate-y-0"
+         x-transition:leave-end="opacity-0 -translate-y-2"
+         class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 mb-6 shadow-sm">
+
+        <form method="get" id="filterForm">
+            <!-- Search Input -->
+            <div class="mb-5">
+                <div class="relative group" x-data="{ focused: false }">
+                    <div class="absolute -inset-[2.5px] rounded-[18px] bg-gradient-to-l from-indigo-500 via-purple-400 to-indigo-600 transition-all duration-500 -z-0" :class="focused ? 'opacity-100 shadow-lg shadow-indigo-500/25' : 'opacity-75 group-hover:opacity-90'"></div>
+                    <div class="relative z-10 flex items-center bg-white dark:bg-slate-900 rounded-2xl overflow-hidden" :class="focused && 'ring-4 ring-indigo-400/15'">
+                        <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                            <svg class="w-5 h-5 transition-all duration-300" :class="focused ? 'text-indigo-500 scale-110' : 'text-indigo-400/60'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                        </div>
+                        <input type="text" name="q" value="{{ request.GET.q|default:'' }}"
+                               placeholder="البحث برقم الفاتورة أو اسم العميل..."
+                               @focus="focused = true" @blur="focused = false"
+                               @input.debounce.500ms="$el.closest('form').submit()"
+                               class="w-full pr-11 pl-4 py-3.5 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none">
+                        <div class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" x-show="!focused" x-transition>
+                            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 dark:text-indigo-400">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                الفواتير
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Status Dropdown (Custom) -->
+                <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">الحالة</label>
+                    <input type="hidden" name="status" :value="selectedStatus">
+                    <button type="button" @click="open = !open"
+                            class="w-full flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-white hover:border-indigo-300 dark:hover:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200">
+                        <span class="flex items-center gap-2">
+                            <template x-if="selectedStatus !== ''">
+                                <span :class="statusColors[selectedStatus]" class="w-2.5 h-2.5 rounded-full"></span>
+                            </template>
+                            <span x-text="statusLabels[selectedStatus] || 'الكل'"></span>
+                        </span>
+                        <svg class="w-4 h-4 text-slate-400 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div x-show="open" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95"
+                         x-transition:enter-end="opacity-100 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 scale-100"
+                         x-transition:leave-end="opacity-0 scale-95"
+                         class="absolute z-50 mt-2 w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl shadow-xl py-1.5 max-h-64 overflow-y-auto">
+                        <button type="button" @click="selectedStatus = ''; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-500"></span>
+                            الكل
+                        </button>
+                        <button type="button" @click="selectedStatus = 'draft'; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+                            مسودة
+                        </button>
+                        <button type="button" @click="selectedStatus = 'sent'; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                            مرسلة
+                        </button>
+                        <button type="button" @click="selectedStatus = 'paid'; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            مدفوعة
+                        </button>
+                        <button type="button" @click="selectedStatus = 'partial'; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                            مدفوعة جزئياً
+                        </button>
+                        <button type="button" @click="selectedStatus = 'overdue'; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                            متأخرة
+                        </button>
+                        <button type="button" @click="selectedStatus = 'cancelled'; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                            ملغاة
+                        </button>
+                        <button type="button" @click="selectedStatus = 'refunded'; open = false"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600/50 transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
+                            مستردة
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Client Dropdown -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">العميل</label>
+                    <select name="client"
+                            class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-white hover:border-indigo-300 dark:hover:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200">
+                        <option value="">الكل</option>
+                        {% for client in clients %}
+                        <option value="{{ client.id }}" {% if request.GET.client == client.id|stringformat:"s" %}selected{% endif %}>{{ client.full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Date From -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">من تاريخ</label>
+                    <input type="date" name="date_from" value="{{ request.GET.date_from }}"
+                           class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-white hover:border-indigo-300 dark:hover:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200">
+                </div>
+
+                <!-- Date To -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">إلى تاريخ</label>
+                    <input type="date" name="date_to" value="{{ request.GET.date_to }}"
+                           class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-white hover:border-indigo-300 dark:hover:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all duration-200">
+                </div>
+            </div>
+
+            <!-- Filter Actions -->
+            <div class="flex items-center gap-4 mt-5 pt-5 border-t border-slate-100 dark:border-slate-700">
+                <button type="submit"
+                        class="inline-flex items-center gap-2 px-6 py-2.5 bg-gradient-to-l from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-xl text-sm font-medium transition-all duration-200 shadow-md shadow-indigo-500/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    تطبيق الفلتر
+                </button>
+                <a href="{% url 'invoices:list' %}" class="text-sm text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 font-medium transition-colors duration-200">
+                    إعادة تعيين
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Active Filter Tags -->
+    {% if request.GET.status or request.GET.client or request.GET.q or request.GET.date_from or request.GET.date_to %}
+    <div class="flex flex-wrap items-center gap-2 mb-5">
+        <span class="text-xs font-medium text-slate-500 dark:text-slate-400">الفلاتر النشطة:</span>
+        {% if request.GET.q %}
+        <span class="filter-tag inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 rounded-lg text-xs font-medium border border-indigo-100 dark:border-indigo-500/20">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            بحث: {{ request.GET.q }}
+        </span>
+        {% endif %}
+        {% if request.GET.status %}
+        <span class="filter-tag inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-lg text-xs font-medium border border-blue-100 dark:border-blue-500/20">
+            الحالة: {% if request.GET.status == 'draft' %}مسودة{% elif request.GET.status == 'sent' %}مرسلة{% elif request.GET.status == 'paid' %}مدفوعة{% elif request.GET.status == 'partial' %}مدفوعة جزئياً{% elif request.GET.status == 'overdue' %}متأخرة{% elif request.GET.status == 'cancelled' %}ملغاة{% elif request.GET.status == 'refunded' %}مستردة{% endif %}
+        </span>
+        {% endif %}
+        {% if request.GET.date_from %}
+        <span class="filter-tag inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 rounded-lg text-xs font-medium border border-emerald-100 dark:border-emerald-500/20">
+            من: {{ request.GET.date_from }}
+        </span>
+        {% endif %}
+        {% if request.GET.date_to %}
+        <span class="filter-tag inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 rounded-lg text-xs font-medium border border-emerald-100 dark:border-emerald-500/20">
+            إلى: {{ request.GET.date_to }}
+        </span>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- ============ Invoices Table ============ -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-slate-50/80 dark:bg-slate-700/40 border-b border-slate-200 dark:border-slate-700">
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">رقم الفاتورة</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">العميل</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">القضية</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">التاريخ</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">الاستحقاق</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">الإجمالي</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">المدفوع</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">المتبقي</th>
+                        <th class="text-right px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">الحالة</th>
+                        <th class="text-center px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-700/50">
+                    {% for invoice in invoices %}
+                    <tr class="table-row-hover">
+                        <!-- Invoice Number -->
+                        <td class="px-5 py-4">
+                            <a href="{% url 'invoices:detail' pk=invoice.id %}"
+                               class="inline-flex items-center px-3 py-1.5 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 rounded-lg text-xs font-mono font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors duration-200 border border-indigo-100 dark:border-indigo-500/20">
+                                #{{ invoice.invoice_number }}
+                            </a>
+                        </td>
+
+                        <!-- Client -->
+                        <td class="px-5 py-4">
+                            <a href="{% url 'clients:detail' pk=invoice.client.id %}" class="flex items-center gap-3 group/client">
+                                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-blue-500 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                                    {{ invoice.client.full_name|truncatechars:1 }}
+                                </div>
+                                <span class="text-slate-700 dark:text-slate-300 font-medium group-hover/client:text-indigo-600 dark:group-hover/client:text-indigo-400 transition-colors duration-200">
+                                    {{ invoice.client.full_name }}
+                                </span>
+                            </a>
+                        </td>
+
+                        <!-- Case -->
+                        <td class="px-5 py-4">
+                            {% if invoice.case %}
+                            <a href="{% url 'cases:detail' pk=invoice.case.id %}" class="text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200 text-xs font-mono bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">
+                                {{ invoice.case.case_number }}
+                            </a>
+                            {% else %}
+                            <span class="text-slate-300 dark:text-slate-600">—</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Invoice Date -->
+                        <td class="px-5 py-4 text-slate-600 dark:text-slate-400">{{ invoice.invoice_date|date:"Y/m/d" }}</td>
+
+                        <!-- Due Date -->
+                        <td class="px-5 py-4">
+                            {% if invoice.status != 'paid' and invoice.status != 'cancelled' and invoice.status != 'refunded' %}
+                                {% now "Y-m-d" as today_str %}
+                                {% if invoice.due_date|date:"Y-m-d" < today_str %}
+                                    <span class="text-red-600 dark:text-red-400 font-medium">{{ invoice.due_date|date:"Y/m/d" }}</span>
+                                {% else %}
+                                    <span class="text-slate-600 dark:text-slate-400">{{ invoice.due_date|date:"Y/m/d" }}</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-slate-600 dark:text-slate-400">{{ invoice.due_date|date:"Y/m/d" }}</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Total -->
+                        <td class="px-5 py-4">
+                            <span class="font-bold text-slate-900 dark:text-white">{{ invoice.total|intcomma }}</span>
+                            <span class="text-xs text-slate-400 mr-1">{{ office_currency_symbol|default:"ر.س" }}</span>
+                        </td>
+
+                        <!-- Paid Amount -->
+                        <td class="px-5 py-4">
+                            <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ invoice.paid_amount|intcomma }}</span>
+                            <span class="text-xs text-slate-400 mr-1">{{ office_currency_symbol|default:"ر.س" }}</span>
+                        </td>
+
+                        <!-- Remaining -->
+                        <td class="px-5 py-4">
+                            {% if invoice.remaining_amount > 0 %}
+                                <span class="font-medium text-red-600 dark:text-red-400">{{ invoice.remaining_amount|intcomma }}</span>
+                                <span class="text-xs text-slate-400 mr-1">{{ office_currency_symbol|default:"ر.س" }}</span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    مسددة
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Status Badge -->
+                        <td class="px-5 py-4">
+                            {% if invoice.status == 'draft' %}
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-500/10 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-500/20">
+                                <span class="w-2 h-2 rounded-full bg-gray-400"></span>مسودة
+                            </span>
+                            {% elif invoice.status == 'sent' %}
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/20">
+                                <span class="w-2 h-2 rounded-full bg-blue-500"></span>مرسلة
+                            </span>
+                            {% elif invoice.status == 'paid' %}
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>مدفوعة
+                            </span>
+                            {% elif invoice.status == 'partial' %}
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20">
+                                <span class="w-2 h-2 rounded-full bg-amber-500"></span>مدفوعة جزئياً
+                            </span>
+                            {% elif invoice.status == 'overdue' %}
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/20">
+                                <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>متأخرة
+                            </span>
+                            {% elif invoice.status == 'cancelled' %}
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-500/20 line-through">
+                                <span class="w-2 h-2 rounded-full bg-slate-400"></span>ملغاة
+                            </span>
+                            {% elif invoice.status == 'refunded' %}
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-500/20">
+                                <span class="w-2 h-2 rounded-full bg-purple-500"></span>مستردة
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Actions -->
+                        <td class="px-5 py-4">
+                            <div class="flex items-center justify-center gap-1">
+                                <!-- View -->
+                                <a href="{% url 'invoices:detail' pk=invoice.id %}"
+                                   class="p-2 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 rounded-lg transition-all duration-200"
+                                   title="عرض">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </a>
+                                <!-- Edit -->
+                                <a href="{% url 'invoices:update' pk=invoice.id %}"
+                                   class="p-2 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 rounded-lg transition-all duration-200"
+                                   title="تعديل">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </a>
+                                <!-- PDF Download -->
+                                <a href="{% url 'invoices:detail' pk=invoice.id %}?pdf=1"
+                                   class="p-2 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-lg transition-all duration-200"
+                                   title="تحميل PDF">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                    </svg>
+                                </a>
+                                <!-- Delete -->
+                                <a href="{% url 'invoices:delete' pk=invoice.id %}"
+                                   class="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-all duration-200"
+                                   title="حذف">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <!-- ============ Empty State ============ -->
+                    <tr>
+                        <td colspan="10" class="px-5 py-20 text-center">
+                            <div class="flex flex-col items-center">
+                                <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-100 to-blue-100 dark:from-indigo-500/10 dark:to-blue-500/10 flex items-center justify-center mb-5">
+                                    <svg class="w-10 h-10 text-indigo-400 dark:text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
+                                    </svg>
+                                </div>
+                                <p class="text-lg font-bold text-slate-700 dark:text-slate-300">لا توجد فواتير حالياً</p>
+                                <p class="text-slate-400 dark:text-slate-500 text-sm mt-1.5 max-w-xs">ابدأ بإنشاء أول فاتورة لتتبع المدفوعات وإدارة الحسابات بكفاءة</p>
+                                <a href="{% url 'invoices:create' %}"
+                                   class="mt-6 inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-l from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-xl text-sm font-medium transition-all duration-200 shadow-lg shadow-indigo-500/25">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                    </svg>
+                                    إنشاء فاتورة جديدة
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ============ Pagination ============ -->
+        {% if page_obj and page_obj.has_other_pages %}
+        <div class="border-t border-slate-200 dark:border-slate-700 px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-sm text-slate-500 dark:text-slate-400">
+                عرض <span class="font-semibold text-slate-700 dark:text-slate-300">{{ page_obj.start_index }}</span>
+                إلى <span class="font-semibold text-slate-700 dark:text-slate-300">{{ page_obj.end_index }}</span>
+                من <span class="font-semibold text-slate-700 dark:text-slate-300">{{ page_obj.paginator.count }}</span> فاتورة
+            </div>
+            <div class="flex items-center gap-1.5">
+                {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+                   class="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all duration-200">
+                    <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    السابق
+                </a>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <span class="inline-flex items-center justify-center w-10 h-10 bg-gradient-to-l from-indigo-600 to-blue-600 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-500/20">{{ num }}</span>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <a href="?page={{ num }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+                       class="inline-flex items-center justify-center w-10 h-10 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all duration-200">{{ num }}</a>
+                    {% elif num == page_obj.number|add:'-3' or num == page_obj.number|add:'3' %}
+                    <span class="inline-flex items-center justify-center w-10 h-10 text-slate-400 dark:text-slate-500 text-sm">...</span>
+                    {% endif %}
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+                   class="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-all duration-200">
+                    التالي
+                    <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                    </svg>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.count-animate').forEach(function(el) {
+        const text = el.textContent.trim();
+        const num = parseInt(text.replace(/[^\d]/g, ''));
+        if (isNaN(num) || num === 0) return;
+        const suffix = text.replace(/[\d,]+/, '').trim();
+        const duration = 1200;
+        const steps = 40;
+        const stepTime = duration / steps;
+        let current = 0;
+        const increment = num / steps;
+        const timer = setInterval(function() {
+            current += increment;
+            if (current >= num) {
+                current = num;
+                clearInterval(timer);
+            }
+            el.textContent = Math.floor(current).toLocaleString('ar-SA') + (suffix ? ' ' + suffix : '');
+        }, stepTime);
+    });
+});
+</script>
+{% endblock %}

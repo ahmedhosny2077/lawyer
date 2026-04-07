@@ -1,0 +1,631 @@
+{% extends 'base.html' %}
+
+{% block title %}إعدادات واتساب - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .wa-tab.active { border-color: #10b981; color: #059669; background: #ecfdf5; }
+  @keyframes spin-slow { to { transform: rotate(360deg); } }
+  .spin-slow { animation: spin-slow 1s linear infinite; }
+  .provider-card { transition: all 0.2s; }
+  .provider-card.selected { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); }
+  @keyframes checkmark-stroke {
+    100% { stroke-dashoffset: 0; }
+  }
+  @keyframes checkmark-circle-fill {
+    0% { stroke-dashoffset: 166; }
+    100% { stroke-dashoffset: 0; }
+  }
+  @keyframes checkmark-scale {
+    0%, 100% { transform: none; }
+    50% { transform: scale3d(1.1, 1.1, 1); }
+  }
+  .checkmark-animate {
+    animation: checkmark-scale 0.3s ease-in-out 0.6s both;
+  }
+  .checkmark-circle {
+    stroke-dasharray: 166;
+    stroke-dashoffset: 166;
+    animation: checkmark-circle-fill 0.6s ease-in-out forwards;
+  }
+  .checkmark-check {
+    stroke-dasharray: 48;
+    stroke-dashoffset: 48;
+    animation: checkmark-stroke 0.3s ease-in-out 0.5s forwards;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="waSettings()" class="max-w-7xl mx-auto">
+
+  <!-- Page Header -->
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+        <svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      </div>
+      <div>
+        <h1 class="text-2xl font-extrabold text-slate-900">إعدادات واتساب</h1>
+        <p class="text-sm text-slate-500 mt-1">إدارة مزود الخدمة، إرسال الرسائل والتذكيرات، وقائمة الانتظار</p>
+      </div>
+    </div>
+    <a href="{% url 'settings_app:general' %}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50 transition-all shadow-sm">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+      العودة للإعدادات
+    </a>
+  </div>
+
+  {% if messages %}
+  <div class="mb-6 space-y-2">
+    {% for message in messages %}
+    <div class="flex items-center gap-2 p-3 rounded-xl text-sm {% if message.tags == 'success' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif message.tags == 'error' %}bg-red-50 text-red-700 border border-red-200{% else %}bg-blue-50 text-blue-700 border border-blue-200{% endif %}">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      {{ message }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if form.errors %}
+  <div class="mb-6 bg-red-50 border border-red-200 rounded-xl p-4">
+    <div class="flex items-center gap-2 mb-2">
+      <svg class="w-5 h-5 text-red-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126z"/></svg>
+      <h4 class="text-sm font-bold text-red-700">لم يتم الحفظ — يرجى تصحيح الأخطاء التالية:</h4>
+    </div>
+    <ul class="space-y-1 text-sm text-red-600 mr-7">
+      {% for field, errors in form.errors.items %}
+        {% for error in errors %}
+        <li class="flex items-center gap-1.5">
+          <span class="w-1 h-1 rounded-full bg-red-400 flex-shrink-0"></span>
+          {% if field != '__all__' %}<span class="font-semibold">{{ field }}:</span>{% endif %} {{ error }}
+        </li>
+        {% endfor %}
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <!-- Tab Navigation -->
+  <div class="flex flex-wrap gap-2 mb-8 bg-white rounded-2xl shadow-sm border border-slate-200/60 p-2">
+    <button @click="tab = 'settings'" :class="tab === 'settings' && 'active'" class="wa-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      الإعدادات
+    </button>
+    <button @click="tab = 'test'" :class="tab === 'test' && 'active'" class="wa-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.636 18.364a9 9 0 010-12.728m12.728 0a9 9 0 010 12.728m-9.9-2.829a5 5 0 010-7.07m7.072 0a5 5 0 010 7.07"/></svg>
+      اختبار الإرسال
+    </button>
+    <button @click="tab = 'templates'" :class="tab === 'templates' && 'active'" class="wa-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 01.778-.332 48.294 48.294 0 005.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
+      القوالب والتذكيرات
+    </button>
+    <button @click="tab = 'queue'" :class="tab === 'queue' && 'active'" class="wa-tab flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>
+      قائمة الانتظار
+      {% if queue_pending %}<span class="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{{ queue_pending }}</span>{% endif %}
+    </button>
+  </div>
+
+  <!-- ===================== TAB 1: SETTINGS ===================== -->
+  <form @submit.prevent="submitSettings($event)" x-show="tab === 'settings'" x-transition>
+    {% csrf_token %}
+    <input type="hidden" name="whatsapp_reminder_timing" value="{{ form.whatsapp_reminder_timing.value|default_if_none:'1h' }}">
+    <input type="hidden" name="whatsapp_reminder_template" value="{{ form.whatsapp_reminder_template.value|default_if_none:'' }}">
+
+    <!-- Enable + Provider -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6 mb-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5.636 18.364a9 9 0 010-12.728m12.728 0a9 9 0 010 12.728"/></svg>
+        التفعيل والمزوّد
+      </h3>
+
+      <!-- Enable Toggle -->
+      <div class="flex items-center justify-between p-4 bg-emerald-50/50 rounded-xl border border-emerald-200/50 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
+            <svg class="w-5 h-5 text-emerald-600" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900 text-sm">تفعيل خدمة واتساب</p>
+            <p class="text-xs text-slate-500 mt-0.5">تمكين إرسال الرسائل والتذكيرات عبر واتساب</p>
+          </div>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="hidden" name="whatsapp_enabled" value="">
+          <input type="checkbox" name="whatsapp_enabled" class="sr-only peer" value="on" {% if form.whatsapp_enabled.value %}checked{% endif %}>
+          <div class="w-11 h-6 bg-slate-300 peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 rtl:peer-checked:after:translate-x-full"></div>
+        </label>
+      </div>
+
+      <!-- Provider Selection Cards -->
+      <label class="block text-sm font-bold text-slate-700 mb-3">اختر مزوّد الخدمة</label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <label class="provider-card cursor-pointer p-4 bg-white rounded-xl border-2 transition-all" :class="provider === 't7km' ? 'selected border-emerald-500' : 'border-slate-200 hover:border-slate-300'">
+          <input type="radio" name="whatsapp_provider" value="t7km" x-model="provider" class="hidden">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center mx-auto mb-2">
+              <span class="text-lg font-extrabold text-blue-600" dir="ltr">T7</span>
+            </div>
+            <p class="text-sm font-bold text-slate-900" dir="ltr">T7km Plus</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">رسائل نصية + ملفات</p>
+          </div>
+        </label>
+        <label class="provider-card cursor-pointer p-4 bg-white rounded-xl border-2 transition-all" :class="provider === 'fonnte' ? 'selected border-emerald-500' : 'border-slate-200 hover:border-slate-300'">
+          <input type="radio" name="whatsapp_provider" value="fonnte" x-model="provider" class="hidden">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center mx-auto mb-2">
+              <span class="text-lg font-extrabold text-indigo-600" dir="ltr">FN</span>
+            </div>
+            <p class="text-sm font-bold text-slate-900" dir="ltr">Fonnte</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">رسائل نصية + ملفات</p>
+          </div>
+        </label>
+        <label class="provider-card cursor-pointer p-4 bg-white rounded-xl border-2 transition-all" :class="provider === 'ultramsg' ? 'selected border-emerald-500' : 'border-slate-200 hover:border-slate-300'">
+          <input type="radio" name="whatsapp_provider" value="ultramsg" x-model="provider" class="hidden">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-xl bg-violet-50 flex items-center justify-center mx-auto mb-2">
+              <span class="text-lg font-extrabold text-violet-600" dir="ltr">UM</span>
+            </div>
+            <p class="text-sm font-bold text-slate-900" dir="ltr">Ultramsg</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">يتطلب Instance ID</p>
+          </div>
+        </label>
+        <label class="provider-card cursor-pointer p-4 bg-white rounded-xl border-2 transition-all" :class="provider === 'custom' ? 'selected border-emerald-500' : 'border-slate-200 hover:border-slate-300'">
+          <input type="radio" name="whatsapp_provider" value="custom" x-model="provider" class="hidden">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center mx-auto mb-2">
+              <svg class="w-6 h-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17l-5.1-5.1m0 0L11.42 4.97m-5.1 5.1h11.76"/></svg>
+            </div>
+            <p class="text-sm font-bold text-slate-900">مخصص (Custom)</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">رابط API خاص بك</p>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Connection Settings -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6 mb-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+        إعدادات الاتصال
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">مفتاح API</label>
+          <input type="password" name="whatsapp_api_token" value="{{ form.whatsapp_api_token.value|default_if_none:'' }}" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50" dir="ltr" placeholder="أدخل مفتاح API">
+        </div>
+        <div x-show="provider === 'ultramsg'" x-transition>
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">Instance ID</label>
+          <input type="text" name="whatsapp_instance_id" value="{{ form.whatsapp_instance_id.value|default_if_none:'' }}" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50" dir="ltr" placeholder="instance12345">
+        </div>
+        <div x-show="provider === 'custom'" x-transition>
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">رابط API المخصص</label>
+          <input type="url" name="whatsapp_custom_api_url" value="{{ form.whatsapp_custom_api_url.value|default_if_none:'' }}" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50" dir="ltr" placeholder="https://api.example.com/send">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">رمز الدولة الافتراضي</label>
+          <select name="whatsapp_country_code" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50">
+            {% for value, label in form.whatsapp_country_code.field.choices %}
+            <option value="{{ value }}" {% if form.whatsapp_country_code.value == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auto Features -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6 mb-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+        الميزات التلقائية
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+          <div>
+            <p class="font-bold text-slate-900 text-sm">إرسال الفاتورة كـ PDF</p>
+            <p class="text-xs text-slate-500 mt-0.5">إرفاق PDF تلقائياً مع رسالة الفاتورة</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="hidden" name="whatsapp_send_invoice_pdf" value="">
+            <input type="checkbox" name="whatsapp_send_invoice_pdf" class="sr-only peer" value="on" {% if form.whatsapp_send_invoice_pdf.value %}checked{% endif %}>
+            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 rtl:peer-checked:after:translate-x-full"></div>
+          </label>
+        </div>
+        <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+          <div>
+            <p class="font-bold text-slate-900 text-sm">تذكير تلقائي بالمواعيد</p>
+            <p class="text-xs text-slate-500 mt-0.5">إرسال تذكيرات تلقائية عبر واتساب</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="hidden" name="whatsapp_auto_reminder" value="">
+            <input type="checkbox" name="whatsapp_auto_reminder" class="sr-only peer" value="on" {% if form.whatsapp_auto_reminder.value %}checked{% endif %}>
+            <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 rtl:peer-checked:after:translate-x-full"></div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-end">
+      <button type="submit" :disabled="saving" class="inline-flex items-center gap-2 px-8 py-3 bg-gradient-to-l from-emerald-600 to-green-600 text-white text-sm font-bold rounded-xl hover:from-emerald-700 hover:to-green-700 transition-all shadow-lg shadow-emerald-500/25 disabled:opacity-60 disabled:cursor-not-allowed">
+        <template x-if="!saving">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+        </template>
+        <template x-if="saving">
+          <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+        </template>
+        <span x-text="saving ? 'جاري الحفظ...' : 'حفظ الإعدادات'"></span>
+      </button>
+    </div>
+  </form>
+
+  <!-- ===================== TAB 2: TEST ===================== -->
+  <div x-show="tab === 'test'" x-transition>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5.636 18.364a9 9 0 010-12.728m12.728 0a9 9 0 010 12.728m-9.9-2.829a5 5 0 010-7.07m7.072 0a5 5 0 010 7.07"/></svg>
+        اختبار إرسال رسالة
+      </h3>
+      <p class="text-sm text-slate-500 mb-5">أدخل رقم هاتف لإرسال رسالة اختبارية والتحقق من عمل الاتصال بالمزود.</p>
+
+      <div class="max-w-md">
+        <label class="block text-sm font-bold text-slate-700 mb-1.5">رقم الهاتف</label>
+        <div class="flex gap-3">
+          <input type="text" x-model="testPhone" class="flex-1 px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50" dir="ltr" placeholder="96550001234">
+          <button type="button" @click="sendTest()" :disabled="testing" class="inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 transition-all shadow-sm disabled:opacity-50">
+            <svg x-show="!testing" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/></svg>
+            <svg x-show="testing" class="w-4 h-4 spin-slow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+            <span x-text="testing ? 'جاري الإرسال...' : 'إرسال اختبار'"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Test Result -->
+      <div x-show="testResult" x-transition class="mt-5 p-4 rounded-xl" :class="testSuccess ? 'bg-emerald-50 border border-emerald-200' : 'bg-red-50 border border-red-200'">
+        <div class="flex items-center gap-2">
+          <template x-if="testSuccess">
+            <svg class="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </template>
+          <template x-if="!testSuccess">
+            <svg class="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+          </template>
+          <span class="text-sm font-medium" :class="testSuccess ? 'text-emerald-700' : 'text-red-700'" x-text="testResult"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TAB 3: TEMPLATES ===================== -->
+  <form @submit.prevent="submitSettings($event)" x-show="tab === 'templates'" x-transition>
+    {% csrf_token %}
+    <!-- Hidden fields to preserve all settings -->
+    <input type="hidden" name="whatsapp_enabled" value="{% if form.whatsapp_enabled.value %}on{% endif %}">
+    <input type="hidden" name="whatsapp_provider" value="{{ form.whatsapp_provider.value|default:'t7km' }}">
+    <input type="hidden" name="whatsapp_api_token" value="{{ form.whatsapp_api_token.value|default_if_none:'' }}">
+    <input type="hidden" name="whatsapp_instance_id" value="{{ form.whatsapp_instance_id.value|default_if_none:'' }}">
+    <input type="hidden" name="whatsapp_custom_api_url" value="{{ form.whatsapp_custom_api_url.value|default_if_none:'' }}">
+    <input type="hidden" name="whatsapp_country_code" value="{{ form.whatsapp_country_code.value|default:'+966' }}">
+    <input type="hidden" name="whatsapp_send_invoice_pdf" value="{% if form.whatsapp_send_invoice_pdf.value %}on{% endif %}">
+    <input type="hidden" name="whatsapp_auto_reminder" value="{% if form.whatsapp_auto_reminder.value %}on{% endif %}">
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6 mb-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375"/></svg>
+        قالب رسالة التذكير
+      </h3>
+
+      <div class="mb-4">
+        <label class="block text-sm font-bold text-slate-700 mb-1.5">توقيت التذكير</label>
+        <select name="whatsapp_reminder_timing" class="w-full max-w-xs px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50">
+          {% for value, label in form.whatsapp_reminder_timing.field.choices %}
+          <option value="{{ value }}" {% if form.whatsapp_reminder_timing.value == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-1.5">نص الرسالة</label>
+        <textarea name="whatsapp_reminder_template" id="id_whatsapp_reminder_template" rows="6" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-slate-50 font-mono leading-relaxed resize-none" placeholder="مرحباً {client_name}...">{{ form.whatsapp_reminder_template.value|default_if_none:'' }}</textarea>
+      </div>
+
+      <!-- Variables -->
+      <div class="mt-3 flex flex-wrap gap-2">
+        <span class="text-xs text-slate-400 self-center">إدراج متغير:</span>
+        {% for var in "client_name,case_number,session_date,office_name,invoice_amount,lawyer_name"|make_list %}{% endfor %}
+        <button type="button" @click="insertVar('client_name')" class="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 border border-emerald-200/50 transition-colors">{%templatetag openvariable%} client_name {%templatetag closevariable%}</button>
+        <button type="button" @click="insertVar('case_number')" class="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 border border-emerald-200/50 transition-colors">{%templatetag openvariable%} case_number {%templatetag closevariable%}</button>
+        <button type="button" @click="insertVar('session_date')" class="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 border border-emerald-200/50 transition-colors">{%templatetag openvariable%} session_date {%templatetag closevariable%}</button>
+        <button type="button" @click="insertVar('office_name')" class="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 border border-emerald-200/50 transition-colors">{%templatetag openvariable%} office_name {%templatetag closevariable%}</button>
+        <button type="button" @click="insertVar('invoice_amount')" class="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 border border-emerald-200/50 transition-colors">{%templatetag openvariable%} invoice_amount {%templatetag closevariable%}</button>
+        <button type="button" @click="insertVar('lawyer_name')" class="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 border border-emerald-200/50 transition-colors">{%templatetag openvariable%} lawyer_name {%templatetag closevariable%}</button>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-end">
+      <button type="submit" :disabled="saving" class="inline-flex items-center gap-2 px-8 py-3 bg-gradient-to-l from-emerald-600 to-green-600 text-white text-sm font-bold rounded-xl hover:from-emerald-700 hover:to-green-700 transition-all shadow-lg shadow-emerald-500/25 disabled:opacity-60 disabled:cursor-not-allowed">
+        <template x-if="!saving">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+        </template>
+        <template x-if="saving">
+          <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+        </template>
+        <span x-text="saving ? 'جاري الحفظ...' : 'حفظ القالب'"></span>
+      </button>
+    </div>
+  </form>
+
+  <!-- ===================== TAB 4: QUEUE ===================== -->
+  <div x-show="tab === 'queue'" x-transition>
+    <!-- Queue Stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500">رسائل معلقة</p>
+            <p class="text-2xl font-extrabold text-slate-900">{{ queue_pending|default:"0" }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500">تم إرسالها</p>
+            <p class="text-2xl font-extrabold text-slate-900">{{ queue_sent|default:"0" }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 flex items-center justify-center">
+        <button type="button" @click="flushQueue()" :disabled="flushing" class="inline-flex items-center gap-2 px-5 py-3 bg-amber-50 text-amber-700 font-bold text-sm rounded-xl border border-amber-200 hover:bg-amber-100 transition-all disabled:opacity-50">
+          <svg class="w-4 h-4" :class="flushing && 'spin-slow'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+          <span x-text="flushing ? 'جاري المعالجة...' : 'إعادة إرسال المعلقة'"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Recent Queue Items -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+        <h3 class="text-base font-bold text-slate-900">آخر الرسائل في القائمة</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-slate-100 bg-slate-50/30">
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500">الهاتف</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500">الرسالة</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500">الحالة</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500">المحاولات</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500">التاريخ</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50">
+            {% for item in queue_recent %}
+            <tr class="hover:bg-slate-50/50">
+              <td class="px-5 py-3 font-mono text-xs" dir="ltr">{{ item.phone }}</td>
+              <td class="px-5 py-3 text-xs text-slate-600 max-w-xs truncate">{{ item.message|truncatewords:10 }}</td>
+              <td class="px-5 py-3">
+                {% if item.sent %}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold"><span class="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>تم الإرسال</span>
+                {% else %}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full text-[10px] font-bold"><span class="w-1.5 h-1.5 bg-amber-500 rounded-full"></span>معلقة</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3 text-xs text-slate-500">{{ item.attempts }}</td>
+              <td class="px-5 py-3 text-xs text-slate-400">{{ item.created_at|date:"Y/m/d H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5" class="px-5 py-12 text-center">
+                <div class="flex flex-col items-center">
+                  <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
+                    <svg class="w-8 h-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>
+                  </div>
+                  <p class="text-sm text-slate-500 font-medium">لا توجد رسائل في قائمة الانتظار</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div x-show="showToast" x-cloak x-transition:enter="transition ease-out duration-300 transform" x-transition:enter-start="translate-y-4 opacity-0" x-transition:enter-end="translate-y-0 opacity-100" x-transition:leave="transition ease-in duration-200 transform" x-transition:leave-start="translate-y-0 opacity-100" x-transition:leave-end="translate-y-4 opacity-0" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+    <div class="flex items-center gap-3 px-6 py-3 rounded-xl shadow-2xl" :class="toastSuccess ? 'bg-emerald-600 text-white shadow-emerald-500/30' : 'bg-red-600 text-white shadow-red-500/30'">
+      <svg x-show="toastSuccess" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <svg x-show="!toastSuccess" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+      <span x-text="toastMsg" class="font-medium text-sm"></span>
+    </div>
+  </div>
+
+  <!-- Success Modal with Animated Checkmark -->
+  <div x-show="showSuccessModal" x-cloak
+       class="fixed inset-0 z-[100] flex items-center justify-center"
+       x-transition:enter="transition ease-out duration-300"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100"
+       x-transition:leave="transition ease-in duration-200"
+       x-transition:leave-start="opacity-100"
+       x-transition:leave-end="opacity-0">
+    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" @click="showSuccessModal = false"></div>
+    <div class="relative bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center"
+         x-transition:enter="transition ease-out duration-300 delay-100"
+         x-transition:enter-start="opacity-0 scale-90 translate-y-4"
+         x-transition:enter-end="opacity-100 scale-100 translate-y-0">
+
+      <div class="mx-auto w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center mb-5">
+        <svg x-show="showSuccessModal" class="w-10 h-10 text-emerald-600 dark:text-emerald-400 checkmark-animate" viewBox="0 0 52 52">
+          <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path class="checkmark-check" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+        </svg>
+      </div>
+
+      <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">تم الحفظ بنجاح</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-6" x-text="successMessage"></p>
+
+      <button @click="showSuccessModal = false" class="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 transition-colors shadow-lg shadow-emerald-500/25">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+        حسناً
+      </button>
+    </div>
+  </div>
+
+  <!-- Error Modal -->
+  <div x-show="showErrorModal" x-cloak
+       class="fixed inset-0 z-[100] flex items-center justify-center"
+       x-transition:enter="transition ease-out duration-300"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100"
+       x-transition:leave="transition ease-in duration-200"
+       x-transition:leave-start="opacity-100"
+       x-transition:leave-end="opacity-0">
+    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" @click="showErrorModal = false"></div>
+    <div class="relative bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center"
+         x-transition:enter="transition ease-out duration-300 delay-100"
+         x-transition:enter-start="opacity-0 scale-90 translate-y-4"
+         x-transition:enter-end="opacity-100 scale-100 translate-y-0">
+
+      <div class="mx-auto w-20 h-20 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-5">
+        <svg class="w-10 h-10 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+      </div>
+
+      <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">خطأ في الحفظ</h3>
+      <div class="text-sm text-slate-500 dark:text-slate-400 mb-6 text-right space-y-1">
+        <template x-for="(msgs, field) in errorFields" :key="field">
+          <div class="bg-red-50 dark:bg-red-900/10 px-3 py-2 rounded-lg">
+            <p class="font-semibold text-red-700 dark:text-red-400 text-xs" x-text="field"></p>
+            <template x-for="msg in msgs" :key="msg">
+              <p class="text-red-600 dark:text-red-300 text-xs" x-text="msg"></p>
+            </template>
+          </div>
+        </template>
+      </div>
+
+      <button @click="showErrorModal = false" class="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-600 text-white text-sm font-bold rounded-xl hover:bg-slate-700 transition-colors">
+        إغلاق
+      </button>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function waSettings() {
+  return {
+    tab: 'settings',
+    provider: '{{ form.whatsapp_provider.value|default:"t7km" }}',
+    testPhone: '',
+    testing: false,
+    testResult: '',
+    testSuccess: false,
+    flushing: false,
+    saving: false,
+    showToast: false,
+    toastMsg: '',
+    toastSuccess: true,
+    showSuccessModal: false,
+    showErrorModal: false,
+    successMessage: '',
+    errorFields: {},
+
+    toast(msg, success = true) {
+      this.toastMsg = msg;
+      this.toastSuccess = success;
+      this.showToast = true;
+      setTimeout(() => this.showToast = false, 4000);
+    },
+
+    async submitSettings(event) {
+      this.saving = true;
+      this.showSuccessModal = false;
+      this.showErrorModal = false;
+
+      const form = event.target;
+      const formData = new FormData(form);
+
+      try {
+        const resp = await fetch(form.action || window.location.href, {
+          method: 'POST',
+          body: formData,
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+          }
+        });
+
+        const data = await resp.json();
+
+        if (resp.ok && data.success) {
+          this.successMessage = data.message || 'تم حفظ الإعدادات بنجاح';
+          this.showSuccessModal = true;
+        } else {
+          this.errorFields = data.errors || { 'خطأ': ['حدث خطأ غير متوقع'] };
+          this.showErrorModal = true;
+        }
+      } catch (err) {
+        this.errorFields = { 'خطأ في الاتصال': ['تعذر الاتصال بالخادم. حاول مرة أخرى.'] };
+        this.showErrorModal = true;
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    insertVar(name) {
+      const ta = document.getElementById('id_whatsapp_reminder_template');
+      if (!ta) return;
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      const ins = '{' + name + '}';
+      ta.value = ta.value.substring(0, s) + ins + ta.value.substring(e);
+      ta.selectionStart = ta.selectionEnd = s + ins.length;
+      ta.focus();
+    },
+
+    async sendTest() {
+      if (!this.testPhone.trim()) {
+        this.toast('أدخل رقم هاتف', false);
+        return;
+      }
+      this.testing = true;
+      this.testResult = '';
+      try {
+        const fd = new FormData();
+        fd.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+        fd.append('phone', this.testPhone.trim());
+        const resp = await fetch('{% url "settings_app:whatsapp_test" %}', { method: 'POST', body: fd });
+        const data = await resp.json();
+        this.testResult = data.message;
+        this.testSuccess = data.success;
+      } catch (e) {
+        this.testResult = 'خطأ في الاتصال بالسيرفر';
+        this.testSuccess = false;
+      }
+      this.testing = false;
+    },
+
+    async flushQueue() {
+      this.flushing = true;
+      try {
+        const fd = new FormData();
+        fd.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+        const resp = await fetch('{% url "settings_app:whatsapp_flush_queue" %}', { method: 'POST', body: fd });
+        const data = await resp.json();
+        this.toast(data.message, data.success);
+        if (data.success) setTimeout(() => location.reload(), 1000);
+      } catch (e) {
+        this.toast('خطأ في معالجة القائمة', false);
+      }
+      this.flushing = false;
+    },
+  };
+}
+</script>
+{% endblock %}

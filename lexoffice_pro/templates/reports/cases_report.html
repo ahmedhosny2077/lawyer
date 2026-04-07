@@ -1,0 +1,238 @@
+{% extends 'base.html' %}
+
+{% block title %}تقرير القضايا - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-6">
+  <a href="{% url 'dashboard:index' %}" class="hover:text-primary-600 transition">الرئيسية</a>
+  <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+  <a href="{% url 'reports:index' %}" class="hover:text-primary-600 transition">التقارير</a>
+  <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+  <span class="text-gray-800 dark:text-white font-medium">تقرير القضايا</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">تقرير القضايا</h1>
+    <p class="text-gray-500 dark:text-gray-400 mt-1">إحصائيات وتحليلات القضايا والتوزيعات</p>
+  </div>
+
+  <!-- Date Range Filter -->
+  <form method="get" class="flex items-center gap-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-2">
+    <label class="text-sm text-gray-500 dark:text-gray-400">من</label>
+    <input type="date" name="date_from" value="{{ request.GET.date_from }}" class="border-0 text-sm focus:ring-0 bg-transparent dark:text-gray-200 p-0 w-32">
+    <label class="text-sm text-gray-500 dark:text-gray-400">إلى</label>
+    <input type="date" name="date_to" value="{{ request.GET.date_to }}" class="border-0 text-sm focus:ring-0 bg-transparent dark:text-gray-200 p-0 w-32">
+    <button type="submit" class="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700 transition">
+      تطبيق
+    </button>
+  </form>
+</div>
+
+<!-- Summary Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+  <div class="bg-gradient-to-bl from-blue-500 to-blue-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-blue-100 text-sm">إجمالي القضايا</p>
+        <p class="text-2xl font-bold mt-1">{{ report_data.total|default:"0" }}</p>
+      </div>
+      <div class="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-bl from-emerald-500 to-emerald-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-emerald-100 text-sm">نشطة</p>
+        <p class="text-2xl font-bold mt-1">{{ report_data.active|default:"0" }}</p>
+      </div>
+      <div class="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-bl from-green-500 to-green-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-green-100 text-sm">مغلقة - ربح</p>
+        <p class="text-2xl font-bold mt-1">{{ report_data.closed_won|default:"0" }}</p>
+      </div>
+      <div class="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-bl from-red-500 to-red-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-red-100 text-sm">مغلقة - خسارة</p>
+        <p class="text-2xl font-bold mt-1">{{ report_data.closed_lost|default:"0" }}</p>
+      </div>
+      <div class="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-bl from-amber-500 to-amber-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-amber-100 text-sm">نسبة النجاح</p>
+        <p class="text-2xl font-bold mt-1">{{ report_data.success_rate|default:"0" }}%</p>
+      </div>
+      <div class="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Success Rate Circular Progress -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6 flex flex-col items-center justify-center">
+    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-6">نسبة النجاح</h3>
+    <div class="relative w-40 h-40" x-data="{ rate: {{ report_data.success_rate|default:'0' }} }">
+      <svg class="w-40 h-40 transform -rotate-90" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#e5e7eb" stroke-width="10"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="10"
+                stroke-linecap="round"
+                :stroke-dasharray="`${rate * 3.14} 314`"
+                stroke-dashoffset="0"/>
+      </svg>
+      <div class="absolute inset-0 flex items-center justify-center">
+        <span class="text-3xl font-bold text-gray-800 dark:text-white" x-text="rate + '%'"></span>
+      </div>
+    </div>
+    <p class="text-sm text-gray-500 dark:text-gray-400 mt-4">من إجمالي القضايا المغلقة</p>
+  </div>
+
+  <!-- Case Types Doughnut -->
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">توزيع القضايا حسب النوع</h3>
+    <div class="relative" style="height: 280px;">
+      <canvas id="chart-case-types"></canvas>
+    </div>
+  </div>
+
+  <!-- Case Status Bar -->
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">توزيع القضايا حسب الحالة</h3>
+    <div class="relative" style="height: 280px;">
+      <canvas id="chart-case-status"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Cases Per Month -->
+<div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6 mb-8">
+  <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">القضايا المفتوحة شهرياً</h3>
+  <div class="relative" style="height: 300px;">
+    <canvas id="chart-cases-monthly"></canvas>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const chartData = {{ chart_data_json|safe }};
+
+  Chart.defaults.font.family = 'Tajawal, system-ui, sans-serif';
+
+  // Case Types Doughnut Chart
+  if (document.getElementById('chart-case-types')) {
+    new Chart(document.getElementById('chart-case-types'), {
+      type: 'doughnut',
+      data: {
+        labels: chartData.type_labels || [],
+        datasets: [{
+          data: chartData.type_data || [],
+          backgroundColor: [
+            'rgba(59, 130, 246, 0.8)',
+            'rgba(16, 185, 129, 0.8)',
+            'rgba(245, 158, 11, 0.8)',
+            'rgba(139, 92, 246, 0.8)',
+            'rgba(236, 72, 153, 0.8)',
+            'rgba(20, 184, 166, 0.8)',
+            'rgba(249, 115, 22, 0.8)',
+          ],
+          borderWidth: 0,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '60%',
+        plugins: { legend: { position: 'bottom', rtl: true } }
+      }
+    });
+  }
+
+  // Case Status Bar Chart
+  if (document.getElementById('chart-case-status')) {
+    new Chart(document.getElementById('chart-case-status'), {
+      type: 'bar',
+      data: {
+        labels: chartData.status_labels || [],
+        datasets: [{
+          label: 'عدد القضايا',
+          data: chartData.status_data || [],
+          backgroundColor: [
+            'rgba(59, 130, 246, 0.8)',
+            'rgba(16, 185, 129, 0.8)',
+            'rgba(239, 68, 68, 0.8)',
+            'rgba(245, 158, 11, 0.8)',
+            'rgba(107, 114, 128, 0.8)',
+          ],
+          borderRadius: 8,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, ticks: { stepSize: 1 } }
+        }
+      }
+    });
+  }
+
+  // Cases Opened Per Month Line Chart
+  if (document.getElementById('chart-cases-monthly')) {
+    new Chart(document.getElementById('chart-cases-monthly'), {
+      type: 'line',
+      data: {
+        labels: chartData.monthly_labels || [],
+        datasets: [{
+          label: 'قضايا مفتوحة',
+          data: chartData.monthly_data || [],
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#3b82f6',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          pointRadius: 5,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', rtl: true } },
+        scales: {
+          y: { beginAtZero: true, ticks: { stepSize: 1 } }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

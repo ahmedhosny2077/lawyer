@@ -1,0 +1,89 @@
+{% extends 'base_app.html' %}
+
+{% block title %}تفاصيل المصروف - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="mb-6 text-sm text-gray-500">
+  <ol class="flex items-center gap-2">
+    <li><a href="{% url 'dashboard:index' %}" class="hover:text-primary-600 transition">الرئيسية</a></li>
+    <li><svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg></li>
+    <li><a href="{% url 'expenses:list' %}" class="hover:text-primary-600 transition">المصروفات</a></li>
+    <li><svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg></li>
+    <li class="text-gray-800 font-medium">تفاصيل المصروف</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">تفاصيل المصروف</h1>
+    <div class="flex items-center gap-2">
+      <a href="{% url 'expenses:update' pk=expense.pk %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        تعديل
+      </a>
+      <a href="{% url 'expenses:list' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+        العودة
+      </a>
+    </div>
+  </div>
+
+  <!-- Expense Details Card -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="px-6 py-4 bg-gray-50 border-b border-gray-200">
+      <h2 class="text-lg font-semibold text-gray-900">{{ expense.title }}</h2>
+    </div>
+    <div class="p-6">
+      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+        <div>
+          <dt class="text-sm font-medium text-gray-500">المبلغ</dt>
+          <dd class="mt-1 text-lg font-bold text-red-600">{{ expense.amount }} {{ office_currency_symbol|default:"ر.س" }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm font-medium text-gray-500">تاريخ المصروف</dt>
+          <dd class="mt-1 text-sm text-gray-900">{{ expense.expense_date|date:"Y/m/d" }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm font-medium text-gray-500">التصنيف</dt>
+          <dd class="mt-1 text-sm">
+            {% if expense.category %}
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-violet-50 text-violet-700">{{ expense.category.name }}</span>
+            {% else %}
+            <span class="text-gray-400">—</span>
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-sm font-medium text-gray-500">القضية</dt>
+          <dd class="mt-1 text-sm">
+            {% if expense.case %}
+            <a href="{% url 'cases:detail' pk=expense.case.pk %}" class="text-primary-600 hover:text-primary-700 font-medium transition">{{ expense.case }}</a>
+            {% else %}
+            <span class="text-gray-400">—</span>
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-sm font-medium text-gray-500">أنشئ بواسطة</dt>
+          <dd class="mt-1 text-sm text-gray-900">{{ expense.created_by|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm font-medium text-gray-500">تمت الموافقة بواسطة</dt>
+          <dd class="mt-1 text-sm text-gray-900">{{ expense.approved_by|default:"—" }}</dd>
+        </div>
+        {% if expense.description %}
+        <div class="sm:col-span-2">
+          <dt class="text-sm font-medium text-gray-500">الوصف</dt>
+          <dd class="mt-1 text-sm text-gray-700">{{ expense.description|linebreaksbr }}</dd>
+        </div>
+        {% endif %}
+      </dl>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+
+{% block title %}إضافة مصروف - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto" x-data="{ fileName: '' }">
+
+  <!-- Page Header -->
+  <div class="flex items-center justify-between mb-8">
+    <div class="flex items-center gap-4">
+      <div class="w-14 h-14 bg-gradient-to-br from-rose-500 to-red-600 rounded-2xl flex items-center justify-center shadow-lg shadow-rose-500/20">
+        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">إضافة مصروف جديد</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">تسجيل مصروف جديد في النظام</p>
+      </div>
+    </div>
+    <a href="{% url 'expenses:list' %}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 17l-5-5m0 0l5-5m-5 5h12"/>
+      </svg>
+      رجوع
+    </a>
+  </div>
+
+  <!-- Form Card -->
+  <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 sm:p-8">
+    <form method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+      <div class="mb-6 bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-800 rounded-xl p-4">
+        <div class="flex items-center gap-2 text-red-700 dark:text-red-400 text-sm">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <div>
+            {% for error in form.non_field_errors %}
+            <p>{{ error }}</p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="space-y-6">
+
+        <!-- Row 1: Title (full width) -->
+        <div>
+          <label for="{{ form.title.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">العنوان <span class="text-red-500">*</span></label>
+          <input type="text" name="{{ form.title.html_name }}" id="{{ form.title.id_for_label }}"
+                 value="{{ form.title.value|default:'' }}"
+                 class="w-full px-4 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all"
+                 placeholder="وصف مختصر للمصروف">
+          {% if form.title.errors %}<p class="mt-1.5 text-xs text-red-500">{{ form.title.errors.0 }}</p>{% endif %}
+        </div>
+
+        <!-- Row 2: Category + Amount (2 cols) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Category -->
+          <div>
+            <label for="{{ form.category.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">التصنيف <span class="text-red-500">*</span></label>
+            <select name="{{ form.category.html_name }}" id="{{ form.category.id_for_label }}"
+                    class="w-full px-4 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all">
+              <option value="">-- اختر التصنيف --</option>
+              {% for obj in form.category.field.queryset %}
+              <option value="{{ obj.pk }}" {% if form.category.value|stringformat:'s' == obj.pk|stringformat:'s' %}selected{% endif %}>{{ obj }}</option>
+              {% endfor %}
+            </select>
+            {% if form.category.errors %}<p class="mt-1.5 text-xs text-red-500">{{ form.category.errors.0 }}</p>{% endif %}
+          </div>
+
+          <!-- Amount -->
+          <div>
+            <label for="{{ form.amount.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">المبلغ <span class="text-red-500">*</span></label>
+            <div class="relative">
+              <input type="number" name="{{ form.amount.html_name }}" id="{{ form.amount.id_for_label }}"
+                     value="{{ form.amount.value|default:'' }}" step="0.01" min="0"
+                     class="w-full px-4 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all"
+                     placeholder="0.00">
+              <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400 dark:text-slate-500 pointer-events-none">{{ office_currency_symbol|default:"ر.س" }}</span>
+            </div>
+            {% if form.amount.errors %}<p class="mt-1.5 text-xs text-red-500">{{ form.amount.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+
+        <!-- Row 3: Date + Case (2 cols) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Expense Date -->
+          <div>
+            <label for="{{ form.expense_date.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">تاريخ المصروف <span class="text-red-500">*</span></label>
+            <input type="date" name="{{ form.expense_date.html_name }}" id="{{ form.expense_date.id_for_label }}"
+                   value="{{ form.expense_date.value|default:'' }}"
+                   class="w-full px-4 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all">
+            {% if form.expense_date.errors %}<p class="mt-1.5 text-xs text-red-500">{{ form.expense_date.errors.0 }}</p>{% endif %}
+          </div>
+
+          <!-- Case (optional) -->
+          <div>
+            <label for="{{ form.case.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">القضية <span class="text-xs font-normal text-slate-400">(اختياري)</span></label>
+            <select name="{{ form.case.html_name }}" id="{{ form.case.id_for_label }}"
+                    class="w-full px-4 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all">
+              <option value="">-- بدون قضية --</option>
+              {% for obj in form.case.field.queryset %}
+              <option value="{{ obj.pk }}" {% if form.case.value|stringformat:'s' == obj.pk|stringformat:'s' %}selected{% endif %}>{{ obj }}</option>
+              {% endfor %}
+            </select>
+            {% if form.case.errors %}<p class="mt-1.5 text-xs text-red-500">{{ form.case.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+
+        <!-- Row 4: Approved By (half width) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label for="{{ form.approved_by.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">معتمد من <span class="text-xs font-normal text-slate-400">(اختياري)</span></label>
+            <select name="{{ form.approved_by.html_name }}" id="{{ form.approved_by.id_for_label }}"
+                    class="w-full px-4 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all">
+              <option value="">-- اختر --</option>
+              {% for obj in form.approved_by.field.queryset %}
+              <option value="{{ obj.pk }}" {% if form.approved_by.value|stringformat:'s' == obj.pk|stringformat:'s' %}selected{% endif %}>{{ obj }}</option>
+              {% endfor %}
+            </select>
+            {% if form.approved_by.errors %}<p class="mt-1.5 text-xs text-red-500">{{ form.approved_by.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+
+        <!-- Row 5: Description (full width) -->
+        <div>
+          <label for="{{ form.description.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">الوصف</label>
+          <textarea name="{{ form.description.html_name }}" id="{{ form.description.id_for_label }}" rows="4"
+                    class="w-full px-4 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all resize-none"
+                    placeholder="تفاصيل إضافية عن المصروف...">{{ form.description.value|default:'' }}</textarea>
+          {% if form.description.errors %}<p class="mt-1.5 text-xs text-red-500">{{ form.description.errors.0 }}</p>{% endif %}
+        </div>
+
+        <!-- Row 6: Receipt Upload (drag & drop) -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">إيصال / مرفق <span class="text-xs font-normal text-slate-400">(اختياري)</span></label>
+          <div class="relative border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-8 text-center hover:border-rose-400 dark:hover:border-rose-500 transition-all cursor-pointer bg-slate-50/50 dark:bg-slate-900/50"
+               @click="$refs.receiptInput.click()"
+               @dragover.prevent="$el.classList.add('border-rose-400','bg-rose-50','dark:bg-rose-900/10')"
+               @dragleave.prevent="$el.classList.remove('border-rose-400','bg-rose-50','dark:bg-rose-900/10')"
+               @drop.prevent="$el.classList.remove('border-rose-400','bg-rose-50','dark:bg-rose-900/10'); $refs.receiptInput.files = $event.dataTransfer.files; fileName = $event.dataTransfer.files[0]?.name || ''">
+            <input type="file" name="receipt" x-ref="receiptInput" class="hidden" accept="image/*,.pdf,.doc,.docx"
+                   @change="fileName = $event.target.files[0]?.name || ''">
+
+            <!-- Empty state -->
+            <div x-show="!fileName">
+              <div class="w-16 h-16 mx-auto mb-4 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center">
+                <svg class="w-8 h-8 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">اضغط لرفع ملف أو اسحب الملف هنا</p>
+              <p class="text-xs text-slate-400 dark:text-slate-500 mt-1.5">PDF, صور, Word — حد أقصى 10MB</p>
+            </div>
+
+            <!-- File selected state -->
+            <div x-show="fileName" x-cloak class="flex items-center justify-center gap-4">
+              <div class="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-xl flex items-center justify-center">
+                <svg class="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+              </div>
+              <div class="text-right">
+                <p class="text-sm font-semibold text-slate-700 dark:text-slate-200" x-text="fileName"></p>
+                <button type="button"
+                        class="text-xs font-medium text-red-500 hover:text-red-700 dark:hover:text-red-400 mt-0.5"
+                        @click.stop="fileName = ''; $refs.receiptInput.value = ''">
+                  إزالة الملف
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Actions Bar -->
+      <div class="flex items-center justify-between mt-8 pt-6 border-t border-slate-100 dark:border-slate-700">
+        <a href="{% url 'expenses:list' %}" class="px-5 py-2.5 bg-white dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all">
+          إلغاء
+        </a>
+        <button type="submit" class="inline-flex items-center gap-2 px-7 py-3 bg-gradient-to-l from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-rose-500/25 hover:shadow-rose-500/40 transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+          </svg>
+          حفظ المصروف
+        </button>
+      </div>
+
+    </form>
+  </div>
+
+</div>
+{% endblock %}

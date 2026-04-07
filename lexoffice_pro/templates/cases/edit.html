@@ -1,0 +1,455 @@
+{% extends 'base_app.html' %}
+{% load i18n %}
+
+{% block title %}تعديل {{ case.case_number }} - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="flex items-center gap-2 text-sm text-gray-500 mb-6">
+    <a href="{% url 'dashboard:index' %}" class="hover:text-blue-600 transition-colors">الرئيسية</a>
+    <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+    <a href="{% url 'cases:list' %}" class="hover:text-blue-600 transition-colors">القضايا</a>
+    <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+    <a href="{% url 'cases:detail' pk=case.id %}" class="hover:text-blue-600 transition-colors">{{ case.case_number }}</a>
+    <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+    <span class="text-gray-800 font-medium">تعديل</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div x-data="{ activeTab: 'basic', formErrors: {{ form.errors|yesno:'true,false' }} }" class="space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">تعديل القضية</h1>
+            <p class="text-gray-500 text-sm mt-1">
+                تعديل بيانات القضية
+                <span class="text-blue-600 font-medium">{{ case.case_number }}</span>
+                —
+                <span class="text-gray-700">{{ case.title }}</span>
+            </p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'cases:detail' pk=case.id %}" class="text-gray-500 hover:text-gray-700 flex items-center gap-1.5 text-sm font-medium bg-white border border-gray-300 px-4 py-2.5 rounded-lg transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                عرض القضية
+            </a>
+            <a href="{% url 'cases:list' %}" class="text-gray-500 hover:text-gray-700 flex items-center gap-1.5 text-sm font-medium">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                العودة للقائمة
+            </a>
+        </div>
+    </div>
+
+    <!-- Current Status Indicator -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div class="flex flex-wrap items-center gap-4 text-sm">
+            <span class="text-gray-500">الحالة الحالية:</span>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold
+                {% if case.status == 'new' %}bg-blue-100 text-blue-700
+                {% elif case.status == 'active' %}bg-green-100 text-green-700
+                {% elif case.status == 'on_hold' %}bg-yellow-100 text-yellow-700
+                {% elif case.status == 'closed_won' %}bg-emerald-100 text-emerald-700
+                {% elif case.status == 'closed_lost' %}bg-red-100 text-red-700
+                {% elif case.status == 'closed_settled' %}bg-gray-100 text-gray-700
+                {% elif case.status == 'appeal' %}bg-purple-100 text-purple-700
+                {% elif case.status == 'cassation' %}bg-indigo-100 text-indigo-700
+                {% endif %}">
+                {{ case.get_status_display }}
+            </span>
+            <span class="text-gray-300">|</span>
+            <span class="text-gray-500">الأولوية:</span>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold
+                {% if case.priority == 'urgent' %}bg-red-100 text-red-700
+                {% elif case.priority == 'high' %}bg-orange-100 text-orange-700
+                {% elif case.priority == 'medium' %}bg-blue-100 text-blue-700
+                {% elif case.priority == 'low' %}bg-gray-100 text-gray-600
+                {% endif %}">
+                {{ case.get_priority_display }}
+            </span>
+            <span class="text-gray-300">|</span>
+            <span class="text-gray-500">آخر تعديل:</span>
+            <span class="text-gray-700">{{ case.created_at|date:"Y/m/d - H:i" }}</span>
+        </div>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="bg-red-50 border border-red-200 rounded-xl p-4">
+        <div class="flex items-center gap-2 text-red-700">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
+            <ul class="list-disc list-inside text-sm">
+                {% for error in form.non_field_errors %}
+                <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <!-- Tab Navigation -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="border-b border-gray-200 overflow-x-auto">
+                <nav class="flex -mb-px min-w-max">
+                    <button type="button" @click="activeTab = 'basic'"
+                        :class="activeTab === 'basic' ? 'border-yellow-500 text-yellow-600 bg-yellow-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="px-6 py-3.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        المعلومات الأساسية
+                    </button>
+                    <button type="button" @click="activeTab = 'parties'"
+                        :class="activeTab === 'parties' ? 'border-yellow-500 text-yellow-600 bg-yellow-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="px-6 py-3.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                        الأطراف
+                    </button>
+                    <button type="button" @click="activeTab = 'court'"
+                        :class="activeTab === 'court' ? 'border-yellow-500 text-yellow-600 bg-yellow-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="px-6 py-3.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                        معلومات المحكمة
+                    </button>
+                    <button type="button" @click="activeTab = 'financial'"
+                        :class="activeTab === 'financial' ? 'border-yellow-500 text-yellow-600 bg-yellow-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="px-6 py-3.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        المعلومات المالية
+                    </button>
+                    <button type="button" @click="activeTab = 'team'"
+                        :class="activeTab === 'team' ? 'border-yellow-500 text-yellow-600 bg-yellow-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="px-6 py-3.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                        فريق العمل
+                    </button>
+                    <button type="button" @click="activeTab = 'closure'"
+                        :class="activeTab === 'closure' ? 'border-yellow-500 text-yellow-600 bg-yellow-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="px-6 py-3.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        الإغلاق والنتيجة
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Tab Contents -->
+            <div class="p-6">
+
+                <!-- Basic Info Tab -->
+                <div x-show="activeTab === 'basic'" x-transition>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2">
+                            <label for="id_title" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                عنوان القضية <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.title }}
+                            {% if form.title.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.title.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_case_number" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                رقم القضية
+                            </label>
+                            {{ form.case_number }}
+                            {% if form.case_number.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.case_number.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_court_auto_number" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                الرقم الآلي
+                            </label>
+                            {{ form.court_auto_number }}
+                            {% if form.court_auto_number.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.court_auto_number.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_court_case_number" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                رقم الدعوى بالمحكمة
+                            </label>
+                            {{ form.court_case_number }}
+                            {% if form.court_case_number.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.court_case_number.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_case_year" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                سنة القضية
+                            </label>
+                            {{ form.case_year }}
+                            {% if form.case_year.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.case_year.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_case_type" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                نوع القضية <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.case_type }}
+                            {% if form.case_type.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.case_type.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_status" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                الحالة <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.status }}
+                            {% if form.status.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.status.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_priority" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                الأولوية <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.priority }}
+                            {% if form.priority.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.priority.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="lg:col-span-3">
+                            <label for="id_description" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                وصف القضية
+                            </label>
+                            {{ form.description }}
+                            {% if form.description.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.description.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="lg:col-span-3">
+                            <label for="id_internal_notes" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                ملاحظات داخلية
+                            </label>
+                            {{ form.internal_notes }}
+                            {% if form.internal_notes.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.internal_notes.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parties Tab -->
+                <div x-show="activeTab === 'parties'" x-transition>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="md:col-span-2">
+                            <label for="id_client" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                العميل <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.client }}
+                            {% if form.client.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.client.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_opponent_name" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                اسم الخصم
+                            </label>
+                            {{ form.opponent_name }}
+                            {% if form.opponent_name.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.opponent_name.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_opponent_lawyer" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                محامي الخصم
+                            </label>
+                            {{ form.opponent_lawyer }}
+                            {% if form.opponent_lawyer.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.opponent_lawyer.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Court Info Tab -->
+                <div x-show="activeTab === 'court'" x-transition>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div>
+                            <label for="id_court_type" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                نوع المحكمة
+                            </label>
+                            {{ form.court_type }}
+                            {% if form.court_type.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.court_type.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_court_name" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                اسم المحكمة
+                            </label>
+                            {{ form.court_name }}
+                            {% if form.court_name.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.court_name.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_court_circuit" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                الدائرة
+                            </label>
+                            {{ form.court_circuit }}
+                            {% if form.court_circuit.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.court_circuit.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_filing_date" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                تاريخ التقديم
+                            </label>
+                            {{ form.filing_date }}
+                            {% if form.filing_date.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.filing_date.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_opening_date" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                تاريخ فتح القضية
+                            </label>
+                            {{ form.opening_date }}
+                            {% if form.opening_date.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.opening_date.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Tab -->
+                <div x-show="activeTab === 'financial'" x-transition>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div>
+                            <label for="id_case_value" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                قيمة الدعوى
+                            </label>
+                            {{ form.case_value }}
+                            {% if form.case_value.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.case_value.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_agreed_fee" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                الأتعاب المتفق عليها
+                            </label>
+                            {{ form.agreed_fee }}
+                            {% if form.agreed_fee.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.agreed_fee.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_fee_type" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                نوع الأتعاب
+                            </label>
+                            {{ form.fee_type }}
+                            {% if form.fee_type.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.fee_type.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Team Tab -->
+                <div x-show="activeTab === 'team'" x-transition>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="id_lead_lawyer" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                المحامي الرئيسي <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.lead_lawyer }}
+                            {% if form.lead_lawyer.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.lead_lawyer.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_team_members" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                أعضاء الفريق
+                            </label>
+                            {{ form.team_members }}
+                            {% if form.team_members.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.team_members.errors.0 }}</p>
+                            {% endif %}
+                            <p class="text-xs text-gray-400 mt-1">اضغط Ctrl للاختيار المتعدد</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Closure & Outcome Tab -->
+                <div x-show="activeTab === 'closure'" x-transition>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="id_closing_date" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                تاريخ الإغلاق
+                            </label>
+                            {{ form.closing_date }}
+                            {% if form.closing_date.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.closing_date.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="md:col-span-2">
+                            <label for="id_outcome" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                نتيجة القضية
+                            </label>
+                            {{ form.outcome }}
+                            {% if form.outcome.errors %}
+                            <p class="text-red-500 text-xs mt-1">{{ form.outcome.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Form Actions -->
+            <div class="border-t border-gray-200 bg-gray-50 px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <button type="button"
+                        @click="activeTab = activeTab === 'basic' ? 'basic' : activeTab === 'parties' ? 'basic' : activeTab === 'court' ? 'parties' : activeTab === 'financial' ? 'court' : activeTab === 'team' ? 'financial' : 'team'"
+                        x-show="activeTab !== 'basic'"
+                        class="inline-flex items-center gap-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                        السابق
+                    </button>
+                    <button type="button"
+                        @click="activeTab = activeTab === 'basic' ? 'parties' : activeTab === 'parties' ? 'court' : activeTab === 'court' ? 'financial' : activeTab === 'financial' ? 'team' : activeTab === 'team' ? 'closure' : 'closure'"
+                        x-show="activeTab !== 'closure'"
+                        class="inline-flex items-center gap-2 bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                        التالي
+                        <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <a href="{% url 'cases:detail' pk=case.id %}" class="text-gray-500 hover:text-gray-700 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors">
+                        إلغاء
+                    </a>
+                    <button type="submit" class="inline-flex items-center gap-2 bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        حفظ التعديلات
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const formFields = document.querySelectorAll('input, select, textarea');
+    formFields.forEach(field => {
+        const classes = 'w-full rounded-lg border-gray-300 text-sm focus:ring-yellow-500 focus:border-yellow-500 transition-colors';
+        if (field.tagName === 'SELECT') {
+            field.className = classes;
+        } else if (field.tagName === 'TEXTAREA') {
+            field.className = classes;
+            if (!field.rows) field.rows = 4;
+        } else if (field.type !== 'hidden' && field.type !== 'checkbox') {
+            field.className = classes;
+        }
+        if (field.closest('.text-red-500')) {
+            field.classList.add('border-red-300', 'focus:ring-red-500', 'focus:border-red-500');
+        }
+    });
+});
+</script>
+{% endblock %}

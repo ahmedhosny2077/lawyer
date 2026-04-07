@@ -1,0 +1,962 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{{ case.case_number }} — {{ case.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .case-hero { position: relative; overflow: hidden; }
+    .case-hero::before {
+        content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+        background: radial-gradient(ellipse at top right, rgba(59,130,246,.08), transparent 60%),
+                    radial-gradient(ellipse at bottom left, rgba(139,92,246,.06), transparent 60%);
+        pointer-events: none;
+    }
+    .stat-card { transition: all .35s cubic-bezier(.4,0,.2,1); position: relative; overflow: hidden; }
+    .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; border-radius:0 0 4px 4px; opacity:0; transition: opacity .35s; }
+    .stat-card:hover { transform: translateY(-4px); box-shadow: 0 16px 32px -8px rgba(0,0,0,.12); }
+    .stat-card:hover::before { opacity:1; }
+    .stat-card.card-blue::before { background: linear-gradient(90deg, #3b82f6, #6366f1); }
+    .stat-card.card-violet::before { background: linear-gradient(90deg, #8b5cf6, #a855f7); }
+    .stat-card.card-emerald::before { background: linear-gradient(90deg, #10b981, #14b8a6); }
+    .stat-card.card-amber::before { background: linear-gradient(90deg, #f59e0b, #f97316); }
+
+    .info-row { display: flex; justify-content: space-between; align-items: center; padding: .65rem 0; }
+    .info-row + .info-row { border-top: 1px solid #f1f5f9; }
+    .dark .info-row + .info-row { border-color: #334155; }
+    .info-label { font-size: .8rem; color: #64748b; font-weight: 500; }
+    .dark .info-label { color: #94a3b8; }
+    .info-value { font-size: .85rem; color: #1e293b; font-weight: 600; }
+    .dark .info-value { color: #e2e8f0; }
+
+    .tab-btn { position: relative; padding: .85rem 1.25rem; font-size: .82rem; font-weight: 600; color: #64748b;
+               border-bottom: 3px solid transparent; transition: all .25s; cursor: pointer; white-space: nowrap;
+               display: flex; align-items: center; gap: .5rem; background: none; border-left: none; border-right: none; border-top: none; }
+    .tab-btn:hover { color: #3b82f6; background: rgba(59,130,246,.04); }
+    .tab-btn.active { color: #3b82f6; border-bottom-color: #3b82f6; background: rgba(59,130,246,.06); }
+    .dark .tab-btn { color: #94a3b8; }
+    .dark .tab-btn:hover { color: #60a5fa; }
+    .dark .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; background: rgba(96,165,250,.08); }
+
+    .badge-count { font-size: .65rem; min-width: 1.25rem; height: 1.25rem; display: inline-flex; align-items: center;
+                   justify-content: center; border-radius: 999px; font-weight: 700; padding: 0 .35rem; }
+
+    .timeline-dot { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: flex; align-items: center;
+                    justify-content: center; flex-shrink: 0; position: relative; z-index: 2; }
+    .timeline-line { position: absolute; top: 2.25rem; bottom: 0; right: calc(1.125rem - 1px); width: 2px;
+                     background: linear-gradient(180deg, #e2e8f0, transparent); }
+    .dark .timeline-line { background: linear-gradient(180deg, #334155, transparent); }
+
+    .update-card { transition: all .25s; border-right: 3px solid transparent; }
+    .update-card:hover { border-right-color: #3b82f6; transform: translateX(-2px); box-shadow: 0 4px 16px -4px rgba(59,130,246,.12); }
+    .update-card.important { border-right-color: #ef4444; background: rgba(254,242,242,.4); }
+    .update-card.important:hover { border-right-color: #dc2626; box-shadow: 0 4px 16px -4px rgba(239,68,68,.12); }
+
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes scaleIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    .anim-in { animation: fadeSlideUp .5s cubic-bezier(.25,.46,.45,.94) both; }
+    .anim-scale { animation: scaleIn .4s cubic-bezier(.25,.46,.45,.94) both; }
+    .anim-d1 { animation-delay: .06s; }
+    .anim-d2 { animation-delay: .12s; }
+    .anim-d3 { animation-delay: .18s; }
+    .anim-d4 { animation-delay: .24s; }
+    .anim-d5 { animation-delay: .30s; }
+
+    .progress-bar { height: 6px; border-radius: 999px; overflow: hidden; background: #e2e8f0; }
+    .dark .progress-bar { background: #334155; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 1.2s cubic-bezier(.4,0,.2,1); background: linear-gradient(90deg, #10b981, #14b8a6); }
+    .progress-fill.shimmer { background-size: 200% 100%; animation: shimmer 2s infinite; background-image: linear-gradient(90deg, #10b981 25%, #34d399 50%, #10b981 75%); }
+
+    .hero-gradient-bar { height: 5px; border-radius: 0 0 12px 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="{ activeTab: 'updates', showDeleteModal: false, showUpdateForm: false, showTransferModal: false, showCloseModal: false, showReopenModal: false }" class="max-w-[1400px] mx-auto space-y-6">
+
+    <!-- ═══ Hero Header ═══ -->
+    <div class="case-hero bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 overflow-hidden anim-in">
+        <div class="hero-gradient-bar
+            {% if case.case_type == 'commercial' %}bg-gradient-to-r from-amber-400 via-orange-500 to-yellow-400
+            {% elif case.case_type == 'criminal' %}bg-gradient-to-r from-red-500 via-rose-500 to-pink-500
+            {% elif case.case_type == 'civil' %}bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-600
+            {% elif case.case_type == 'family' %}bg-gradient-to-r from-pink-400 via-rose-500 to-fuchsia-500
+            {% elif case.case_type == 'labor' %}bg-gradient-to-r from-teal-400 via-emerald-500 to-green-500
+            {% elif case.case_type == 'administrative' %}bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500
+            {% elif case.case_type == 'real_estate' %}bg-gradient-to-r from-cyan-400 via-blue-500 to-sky-500
+            {% else %}bg-gradient-to-r from-slate-400 via-slate-500 to-slate-600{% endif %}"></div>
+        <div class="p-6 lg:p-8">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+            <div class="flex items-start gap-4 flex-1 min-w-0">
+                <!-- Case Type Icon -->
+                <div class="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg
+                    {% if case.case_type == 'commercial' %}bg-gradient-to-br from-amber-400 to-orange-500 shadow-amber-500/25
+                    {% elif case.case_type == 'criminal' %}bg-gradient-to-br from-red-500 to-rose-600 shadow-red-500/25
+                    {% elif case.case_type == 'civil' %}bg-gradient-to-br from-blue-500 to-indigo-600 shadow-blue-500/25
+                    {% elif case.case_type == 'family' %}bg-gradient-to-br from-pink-400 to-rose-500 shadow-pink-500/25
+                    {% elif case.case_type == 'labor' %}bg-gradient-to-br from-teal-400 to-emerald-500 shadow-teal-500/25
+                    {% elif case.case_type == 'administrative' %}bg-gradient-to-br from-violet-500 to-purple-600 shadow-violet-500/25
+                    {% elif case.case_type == 'real_estate' %}bg-gradient-to-br from-cyan-400 to-blue-500 shadow-cyan-500/25
+                    {% else %}bg-gradient-to-br from-slate-400 to-slate-600 shadow-slate-500/25{% endif %}">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                        {% if case.case_type == 'commercial' %}<path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.25c0 1.094-.787 2.036-1.872 2.18-2.087.277-4.216.42-6.378.42s-4.291-.143-6.378-.42c-1.085-.144-1.872-1.086-1.872-2.18v-4.25m16.5 0a2.18 2.18 0 00.75-1.661V8.706c0-1.081-.768-2.015-1.837-2.175a48.114 48.114 0 00-3.413-.387m4.5 8.006c-.194.165-.42.295-.673.38A23.978 23.978 0 0112 15.75c-2.648 0-5.195-.429-7.577-1.22a2.016 2.016 0 01-.673-.38m0 0A2.18 2.18 0 013 12.489V8.706c0-1.081.768-2.015 1.837-2.175a48.111 48.111 0 013.413-.387m7.5 0V5.25A2.25 2.25 0 0013.5 3h-3a2.25 2.25 0 00-2.25 2.25v.894m7.5 0a48.667 48.667 0 00-7.5 0M12 12.75h.008v.008H12v-.008z"/>
+                        {% elif case.case_type == 'criminal' %}<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+                        {% else %}<path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 01-2.031.352 5.988 5.988 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 01-2.031.352 5.989 5.989 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971z"/>{% endif %}
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span class="font-mono text-xs bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2.5 py-1 rounded-lg font-bold">{{ case.case_number }}</span>
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold
+                            {% if case.status == 'new' %}bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400
+                            {% elif case.status == 'active' %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400
+                            {% elif case.status == 'on_hold' %}bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400
+                            {% elif case.status == 'closed_won' %}bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400
+                            {% elif case.status == 'closed_lost' %}bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400
+                            {% elif case.status == 'closed_settled' %}bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400
+                            {% elif case.status == 'appeal' %}bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400
+                            {% elif case.status == 'cassation' %}bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400
+                            {% endif %}">
+                            <span class="w-1.5 h-1.5 rounded-full
+                                {% if case.status == 'active' %}bg-emerald-500 animate-pulse{% elif case.status == 'new' %}bg-sky-500{% elif case.status == 'on_hold' %}bg-amber-500{% else %}bg-current{% endif %}"></span>
+                            {{ case.get_status_display }}
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold
+                            {% if case.priority == 'urgent' %}bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400
+                            {% elif case.priority == 'high' %}bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400
+                            {% elif case.priority == 'medium' %}bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400
+                            {% else %}bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400{% endif %}">
+                            {{ case.get_priority_display }}
+                        </span>
+                    </div>
+                    <h1 class="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white mb-2 leading-snug">{{ case.title }}</h1>
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"/></svg>
+                            {{ case.get_case_type_display }}
+                        </span>
+                        {% if case.court_auto_number %}
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
+                            آلي {{ case.court_auto_number }}
+                        </span>
+                        {% endif %}
+                        {% if case.court_case_number %}
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                            دعوى {{ case.court_case_number }}
+                        </span>
+                        {% endif %}
+                        {% if case.client %}
+                        <a href="{% url 'clients:detail' pk=case.client.id %}" class="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:underline">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/></svg>
+                            {{ case.client }}
+                        </a>
+                        {% endif %}
+                        {% if case.case_year %}
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25"/></svg>
+                            سنة {{ case.case_year }}
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                <a href="{% url 'cases:update' pk=case.id %}"
+                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-blue-300 dark:hover:border-blue-600 transition-all shadow-sm hover:shadow">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+                    تعديل
+                </a>
+                {% if case.client %}
+                <a href="{% url 'clients:detail' pk=case.client.id %}"
+                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-300 dark:hover:border-blue-600 hover:text-blue-700 dark:hover:text-blue-400 transition-all shadow-sm hover:shadow">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/></svg>
+                    العميل
+                </a>
+                {% endif %}
+                <a href="{% url 'cases:list' %}"
+                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all shadow-sm hover:shadow">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+                    العودة
+                </a>
+                <button @click="showDeleteModal = true"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 hover:bg-red-100 dark:hover:bg-red-900/30 transition-all shadow-sm hover:shadow-red-500/10">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916"/></svg>
+                    حذف
+                </button>
+                <!-- نقل القضية -->
+                <button @click="showTransferModal = true"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 transition-all shadow-sm hover:shadow-indigo-500/10">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
+                    نقل القضية
+                </button>
+                {% if not is_closed %}
+                <!-- إغلاق القضية -->
+                <button @click="showCloseModal = true"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-all shadow-sm hover:shadow-amber-500/10">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                    إغلاق القضية
+                </button>
+                {% else %}
+                <!-- إعادة فتح القضية -->
+                <button @click="showReopenModal = true"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-all shadow-sm hover:shadow-emerald-500/10">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                    إعادة فتح
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <!-- ═══ Stats Row ═══ -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Case Info -->
+        <div class="stat-card card-blue bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 anim-in anim-d1">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30 flex items-center justify-center shadow-sm shadow-blue-500/10">
+                    <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                </div>
+                <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">معلومات القضية</h3>
+            </div>
+            <div>
+                <div class="info-row"><span class="info-label">الخصم</span><span class="info-value">{{ case.opponent_name|default:"—" }}</span></div>
+                <div class="info-row"><span class="info-label">محامي الخصم</span><span class="info-value">{{ case.opponent_lawyer|default:"—" }}</span></div>
+                <div class="info-row"><span class="info-label">المحامي المسؤول</span><span class="info-value">{{ case.lead_lawyer.get_full_name|default:"—" }}</span></div>
+                {% if case.team_members.all %}
+                <div class="info-row"><span class="info-label">الفريق</span><span class="info-value text-xs">{% for m in case.team_members.all %}{{ m.get_full_name }}{% if not forloop.last %}، {% endif %}{% endfor %}</span></div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Court Info -->
+        <div class="stat-card card-violet bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 anim-in anim-d2">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-100 to-purple-100 dark:from-violet-900/30 dark:to-purple-900/30 flex items-center justify-center shadow-sm shadow-violet-500/10">
+                    <svg class="w-5 h-5 text-violet-600 dark:text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21"/></svg>
+                </div>
+                <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">المحكمة</h3>
+            </div>
+            <div>
+                <div class="info-row"><span class="info-label">نوع المحكمة</span><span class="info-value">{{ case.get_court_type_display|default:"—" }}</span></div>
+                <div class="info-row"><span class="info-label">اسم المحكمة</span><span class="info-value">{{ case.court_name|default:"—" }}</span></div>
+                <div class="info-row"><span class="info-label">الدائرة</span><span class="info-value">{{ case.court_circuit|default:"—" }}</span></div>
+                <div class="info-row"><span class="info-label">القاضي</span><span class="info-value">{{ case.judge_name|default:"—" }}</span></div>
+            </div>
+        </div>
+
+        <!-- Financial -->
+        <div class="stat-card card-emerald bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 anim-in anim-d3">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/30 dark:to-teal-900/30 flex items-center justify-center shadow-sm shadow-emerald-500/10">
+                    <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>
+                </div>
+                <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">المالية</h3>
+            </div>
+            <div>
+                <div class="info-row"><span class="info-label">قيمة الدعوى</span><span class="info-value {% if case.case_value %}text-emerald-600 dark:text-emerald-400{% endif %}">{% if case.case_value %}{{ case.case_value|floatformat:0 }} {{ office_currency_symbol|default:"ر.س" }}{% else %}—{% endif %}</span></div>
+                <div class="info-row"><span class="info-label">الأتعاب</span><span class="info-value">{% if case.agreed_fee %}{{ case.agreed_fee|floatformat:0 }} {{ office_currency_symbol|default:"ر.س" }}{% else %}—{% endif %}</span></div>
+                <div class="info-row"><span class="info-label">نوع الأتعاب</span><span class="info-value">{{ case.get_fee_type_display|default:"—" }}</span></div>
+                {% if case.hourly_rate %}<div class="info-row"><span class="info-label">سعر الساعة</span><span class="info-value">{{ case.hourly_rate|floatformat:0 }} {{ office_currency_symbol|default:"ر.س" }}</span></div>{% endif %}
+            </div>
+            {% if case.agreed_fee %}
+            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">المدفوع / الأتعاب</span>
+                    <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">{{ total_paid|floatformat:0|default:"0" }} / {{ case.agreed_fee|floatformat:0 }} {{ office_currency_symbol|default:"ر.س" }}</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill shimmer" style="width: {% widthratio total_paid case.agreed_fee 100 %}%"></div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Dates -->
+        <div class="stat-card card-amber bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 anim-in anim-d4">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 dark:from-amber-900/30 dark:to-orange-900/30 flex items-center justify-center shadow-sm shadow-amber-500/10">
+                    <svg class="w-5 h-5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+                </div>
+                <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">التواريخ</h3>
+            </div>
+            <div>
+                <div class="info-row"><span class="info-label">تاريخ التقديم</span><span class="info-value">{{ case.filing_date|date:"Y/m/d"|default:"—" }}</span></div>
+                <div class="info-row"><span class="info-label">فتح الملف</span><span class="info-value">{{ case.opening_date|date:"Y/m/d"|default:"—" }}</span></div>
+                <div class="info-row"><span class="info-label">الإغلاق</span><span class="info-value">{{ case.closing_date|date:"Y/m/d"|default:"—" }}</span></div>
+                <div class="info-row">
+                    <span class="info-label">الجلسة القادمة</span>
+                    <span class="info-value {% if case.next_session_date %}text-blue-600 dark:text-blue-400{% endif %}">
+                        {% if case.next_session_date %}
+                        <span class="inline-flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+                            {{ case.next_session_date|date:"Y/m/d" }}
+                        </span>
+                        {% else %}—{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Description / Notes / Outcome ═══ -->
+    {% if case.description or case.internal_notes or case.outcome %}
+    <div class="grid grid-cols-1 lg:grid-cols-{% if case.description and case.internal_notes %}2{% else %}1{% endif %} gap-4 anim-in anim-d5">
+        {% if case.description %}
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 relative overflow-hidden group hover:shadow-md transition-shadow">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 to-indigo-500 opacity-60 group-hover:opacity-100 transition-opacity"></div>
+            <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                    <svg class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12"/></svg>
+                </div>
+                وصف القضية
+            </h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-line">{{ case.description }}</p>
+        </div>
+        {% endif %}
+        {% if case.internal_notes %}
+        <div class="bg-gradient-to-br from-amber-50 to-orange-50/60 dark:from-amber-900/15 dark:to-orange-900/10 rounded-2xl shadow-sm border border-amber-200/60 dark:border-amber-800/40 p-5 relative overflow-hidden group hover:shadow-md transition-shadow">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500 opacity-60 group-hover:opacity-100 transition-opacity"></div>
+            <h3 class="text-sm font-bold text-amber-700 dark:text-amber-400 mb-3 flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-amber-200/60 dark:bg-amber-900/30 flex items-center justify-center">
+                    <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                </div>
+                ملاحظات داخلية
+            </h3>
+            <p class="text-sm text-amber-800 dark:text-amber-300 leading-relaxed whitespace-pre-line">{{ case.internal_notes }}</p>
+        </div>
+        {% endif %}
+    </div>
+    {% if case.outcome %}
+    <div class="bg-gradient-to-br from-emerald-50 to-teal-50/60 dark:from-emerald-900/15 dark:to-teal-900/10 rounded-2xl shadow-sm border border-emerald-200/60 dark:border-emerald-800/40 p-5 relative overflow-hidden group hover:shadow-md transition-shadow anim-in anim-d5">
+        <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-500 opacity-60 group-hover:opacity-100 transition-opacity"></div>
+        <h3 class="text-sm font-bold text-emerald-700 dark:text-emerald-400 mb-3 flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-emerald-200/60 dark:bg-emerald-900/30 flex items-center justify-center">
+                <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            نتيجة القضية
+        </h3>
+        <p class="text-sm text-emerald-800 dark:text-emerald-300 leading-relaxed whitespace-pre-line">{{ case.outcome }}</p>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <!-- ═══ Tabs Section ═══ -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 overflow-hidden anim-in anim-d5">
+        <div class="border-b border-slate-200 dark:border-slate-700 overflow-x-auto bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-700/20 dark:to-transparent">
+            <nav class="flex -mb-px min-w-max px-2">
+                <button @click="activeTab='updates'" :class="activeTab==='updates' && 'active'" class="tab-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
+                    التحديثات
+                    {% if updates_count %}<span class="badge-count bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400">{{ updates_count }}</span>{% endif %}
+                </button>
+                <button @click="activeTab='sessions'" :class="activeTab==='sessions' && 'active'" class="tab-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75"/></svg>
+                    الجلسات
+                    {% if sessions_count %}<span class="badge-count bg-violet-100 dark:bg-violet-900/40 text-violet-600 dark:text-violet-400">{{ sessions_count }}</span>{% endif %}
+                </button>
+                <button @click="activeTab='documents'" :class="activeTab==='documents' && 'active'" class="tab-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                    المستندات
+                    {% if documents_count %}<span class="badge-count bg-cyan-100 dark:bg-cyan-900/40 text-cyan-600 dark:text-cyan-400">{{ documents_count }}</span>{% endif %}
+                </button>
+                <button @click="activeTab='invoices'" :class="activeTab==='invoices' && 'active'" class="tab-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75"/></svg>
+                    الفواتير
+                    {% if invoices_count %}<span class="badge-count bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">{{ invoices_count }}</span>{% endif %}
+                </button>
+                <button @click="activeTab='expenses'" :class="activeTab==='expenses' && 'active'" class="tab-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"/></svg>
+                    المصروفات
+                    {% if expenses_count %}<span class="badge-count bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400">{{ expenses_count }}</span>{% endif %}
+                </button>
+            </nav>
+        </div>
+
+        <div class="p-6">
+            <!-- ── Updates Tab ── -->
+            <div x-show="activeTab==='updates'" x-transition>
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">سجل التحديثات</h3>
+                    <button @click="showUpdateForm=!showUpdateForm"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-l from-blue-500 via-blue-600 to-indigo-600 hover:from-blue-600 hover:via-blue-700 hover:to-indigo-700 shadow-md shadow-blue-500/25 transition-all active:scale-[.97] hover:shadow-lg hover:shadow-blue-500/30">
+                        <svg class="w-3.5 h-3.5" :class="showUpdateForm && 'rotate-45'" style="transition: transform .3s" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                        إضافة تحديث
+                    </button>
+                </div>
+
+                <div x-show="showUpdateForm" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 -translate-y-3" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 -translate-y-2"
+                     class="mb-6 bg-gradient-to-br from-blue-50/80 to-indigo-50/60 dark:from-blue-900/10 dark:to-indigo-900/10 rounded-xl border border-blue-200/60 dark:border-blue-800/40 p-5 shadow-sm">
+                    <form method="post" action="{% url 'cases:detail' pk=case.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_update">
+                        <div class="space-y-4">
+                            <textarea name="update_text" rows="4" required placeholder="أدخل تفاصيل التحديث..."
+                                class="w-full rounded-xl border-2 border-blue-200/60 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white px-4 py-3 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition resize-none placeholder-slate-400"></textarea>
+                            <div class="flex items-center justify-between">
+                                <label class="flex items-center gap-2.5 cursor-pointer group">
+                                    <input type="checkbox" name="is_important" value="1" class="w-4 h-4 rounded text-red-600 border-slate-300 focus:ring-red-500/25 transition">
+                                    <span class="text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors flex items-center gap-1">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126z"/></svg>
+                                        تحديث مهم
+                                    </span>
+                                </label>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" @click="showUpdateForm=false" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:bg-white dark:hover:bg-slate-600 transition-all">إلغاء</button>
+                                    <button type="submit" class="px-5 py-2 rounded-lg text-xs font-bold text-white bg-gradient-to-l from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 transition-all shadow-md shadow-blue-500/20 active:scale-[.97]">
+                                        <span class="flex items-center gap-1.5">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                            حفظ التحديث
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                {% if case.updates.all %}
+                <div class="space-y-4">
+                    {% for update in updates %}
+                    <div class="update-card {% if update.is_important %}important{% endif %} flex gap-4 p-4 bg-white/70 dark:bg-slate-700/20 rounded-xl border border-slate-100 dark:border-slate-700/50 backdrop-blur-sm" style="animation: fadeSlideUp .4s ease both; animation-delay: {{ forloop.counter0|floatformat:0 }}00ms;">
+                        <div class="timeline-dot shadow-sm {% if update.is_important %}bg-gradient-to-br from-red-100 to-rose-100 dark:from-red-900/30 dark:to-rose-900/30{% else %}bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30{% endif %}">
+                            {% if update.is_important %}
+                            <svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                            {% else %}
+                            <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
+                            {% endif %}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200">{{ update.created_by.get_full_name|default:update.created_by.username }}</span>
+                                    {% if update.is_important %}
+                                    <span class="text-[10px] font-bold bg-gradient-to-r from-red-500 to-rose-500 text-white px-2.5 py-0.5 rounded-full shadow-sm shadow-red-500/20 flex items-center gap-1">
+                                        <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92z" clip-rule="evenodd"/></svg>
+                                        مهم
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <time class="text-[11px] text-slate-400 dark:text-slate-500 font-mono bg-slate-100/60 dark:bg-slate-700/40 px-2 py-0.5 rounded">{{ update.update_date|date:"Y/m/d — H:i" }}</time>
+                            </div>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-line">{{ update.update_text }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-16">
+                    <div class="w-20 h-20 bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+                        <svg class="w-9 h-9 text-blue-400 dark:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 011.037-.443 48.282 48.282 0 005.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/></svg>
+                    </div>
+                    <p class="text-sm font-bold text-slate-600 dark:text-slate-300 mb-1">لا توجد تحديثات بعد</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mb-4">أضف أول تحديث لتتبع سير القضية</p>
+                    <button @click="showUpdateForm=true"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-l from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 shadow-md shadow-blue-500/20 transition-all active:scale-[.97]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                        إضافة أول تحديث
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ── Sessions Tab ── -->
+            <div x-show="activeTab==='sessions'" x-transition x-data="{ showAddSession: false, showPostpone: null }">
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">
+                        سجل الجلسات
+                        {% if sessions_count %}
+                        <span class="text-xs font-normal text-slate-400 dark:text-slate-500 mr-1">({{ sessions_count }} جلسة)</span>
+                        {% endif %}
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <a href="{% url 'sessions:list' %}?case={{ case.id }}" class="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition">عرض الكل</a>
+                        <button @click="showAddSession=!showAddSession"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-gradient-to-l from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 shadow-sm shadow-violet-500/20 transition-all active:scale-[.97]">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                            إضافة جلسة
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Add Session Form -->
+                <div x-show="showAddSession" x-transition x-cloak class="mb-5 bg-violet-50/50 dark:bg-violet-900/10 rounded-xl border border-violet-200/60 dark:border-violet-800/40 p-5">
+                    <form method="post" action="{% url 'sessions:quick_add' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="case_id" value="{{ case.id }}">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">تاريخ الجلسة <span class="text-red-500">*</span></label>
+                                <input type="date" name="session_date" required class="w-full px-3 py-2 border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition text-slate-900 dark:text-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">الوقت</label>
+                                <input type="time" name="session_time" class="w-full px-3 py-2 border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition text-slate-900 dark:text-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">نوع الجلسة</label>
+                                <select name="session_type" class="w-full px-3 py-2 border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition text-slate-900 dark:text-white">
+                                    <option value="hearing">جلسة استماع</option>
+                                    <option value="ruling">جلسة حكم</option>
+                                    <option value="pleading">مرافعة</option>
+                                    <option value="investigation">تحقيق</option>
+                                    <option value="mediation">وساطة</option>
+                                    <option value="other">أخرى</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">المحكمة</label>
+                                <input type="text" name="court_name" value="{{ case.court_name }}" class="w-full px-3 py-2 border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition text-slate-900 dark:text-white">
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">ملاحظات</label>
+                            <input type="text" name="notes" placeholder="ملاحظات اختيارية..." class="w-full px-3 py-2 border-2 border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition text-slate-900 dark:text-white">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="submit" class="px-5 py-2 rounded-lg text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 transition shadow-sm">حفظ الجلسة</button>
+                            <button type="button" @click="showAddSession=false" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition">إلغاء</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Sessions Timeline -->
+                {% if case.court_sessions.all %}
+                <div class="relative">
+                    <div class="absolute top-4 bottom-4 right-[1.45rem] w-0.5 bg-gradient-to-b from-violet-300 via-slate-200 to-transparent dark:from-violet-700 dark:via-slate-700"></div>
+                    <div class="space-y-4">
+                        {% for session in case.court_sessions.all reversed %}
+                        <div class="relative flex gap-4 group">
+                            <!-- Timeline Dot with Session Number -->
+                            <div class="relative z-10 w-[2.9rem] flex-shrink-0 flex flex-col items-center">
+                                <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-sm
+                                    {% if session.result == 'postponed' %}bg-amber-100 dark:bg-amber-900/30 border-2 border-amber-300 dark:border-amber-700
+                                    {% elif session.result == 'ruled' %}bg-emerald-100 dark:bg-emerald-900/30 border-2 border-emerald-300 dark:border-emerald-700
+                                    {% elif session.result == 'cancelled' %}bg-red-100 dark:bg-red-900/30 border-2 border-red-300 dark:border-red-700
+                                    {% elif session.result == 'pleaded' %}bg-blue-100 dark:bg-blue-900/30 border-2 border-blue-300 dark:border-blue-700
+                                    {% elif session.result == 'settled' %}bg-teal-100 dark:bg-teal-900/30 border-2 border-teal-300 dark:border-teal-700
+                                    {% elif not session.result %}bg-violet-100 dark:bg-violet-900/30 border-2 border-violet-300 dark:border-violet-700 animate-pulse
+                                    {% else %}bg-slate-100 dark:bg-slate-700 border-2 border-slate-300 dark:border-slate-600{% endif %}">
+                                    <div class="text-center leading-none">
+                                        <div class="text-[11px] font-bold
+                                            {% if session.result == 'postponed' %}text-amber-700 dark:text-amber-400
+                                            {% elif session.result == 'ruled' %}text-emerald-700 dark:text-emerald-400
+                                            {% elif not session.result %}text-violet-700 dark:text-violet-400
+                                            {% else %}text-slate-600 dark:text-slate-300{% endif %}">{{ session.scheduled_date|date:"d" }}</div>
+                                        <div class="text-[8px] font-bold uppercase
+                                            {% if session.result == 'postponed' %}text-amber-500 dark:text-amber-500
+                                            {% elif session.result == 'ruled' %}text-emerald-500 dark:text-emerald-500
+                                            {% elif not session.result %}text-violet-500 dark:text-violet-500
+                                            {% else %}text-slate-400 dark:text-slate-500{% endif %}">{{ session.scheduled_date|date:"M" }}</div>
+                                    </div>
+                                </div>
+                                {% if session.session_number %}
+                                <span class="mt-1 text-[9px] font-bold text-slate-400 dark:text-slate-500">#{{ session.session_number }}</span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Session Card -->
+                            <div class="flex-1 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 bg-slate-50/50 dark:bg-slate-700/20 hover:border-slate-200 dark:hover:border-slate-600 transition group-hover:shadow-sm">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                                            {% if session.session_number %}
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300">جلسة #{{ session.session_number }}</span>
+                                            {% endif %}
+                                            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">{{ session.scheduled_date|date:"Y/m/d" }}</span>
+                                            {% if session.scheduled_time %}<span class="text-[11px] font-mono text-slate-400">{{ session.scheduled_time|time:"H:i" }}</span>{% endif %}
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full
+                                                {% if session.result == 'postponed' %}bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400
+                                                {% elif session.result == 'ruled' %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400
+                                                {% elif session.result == 'pleaded' %}bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400
+                                                {% elif session.result == 'settled' %}bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400
+                                                {% elif session.result == 'cancelled' %}bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400
+                                                {% elif session.result == 'absent' %}bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400
+                                                {% elif not session.result %}bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400
+                                                {% else %}bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400{% endif %}">
+                                                {% if session.result %}{{ session.get_result_display }}{% else %}قادمة{% endif %}
+                                            </span>
+                                            {% if session.result == 'postponed' and session.next_session_date %}
+                                            <span class="text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                                                {{ session.next_session_date|date:"Y/m/d" }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                                            <span>{{ session.get_session_type_display|default:"جلسة" }}</span>
+                                            {% if session.court_name %}<span>· {{ session.court_name }}</span>{% endif %}
+                                            {% if session.office_lawyer %}<span>· {{ session.office_lawyer.name }}</span>{% elif session.attending_lawyer %}<span>· {{ session.attending_lawyer.get_full_name }}</span>{% endif %}
+                                        </div>
+                                        {% if session.notes %}<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ session.notes }}</p>{% endif %}
+                                        {% if session.ruling_details %}<p class="text-xs text-emerald-700 dark:text-emerald-400 mt-1 font-semibold">الحكم: {{ session.ruling_details|truncatechars:100 }}</p>{% endif %}
+                                    </div>
+
+                                    <!-- Action Buttons -->
+                                    <div class="flex items-center gap-1 flex-shrink-0">
+                                        {% if not session.result %}
+                                        <button @click="showPostpone = showPostpone === '{{ session.pk }}' ? null : '{{ session.pk }}'"
+                                            class="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition" title="تأجيل">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                        </button>
+                                        {% endif %}
+                                        <a href="{% url 'sessions:update' pk=session.pk %}" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition" title="تعديل">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+                                        </a>
+                                    </div>
+                                </div>
+
+                                <!-- Inline Postpone Form -->
+                                <div x-show="showPostpone === '{{ session.pk }}'" x-transition x-cloak class="mt-3 pt-3 border-t border-slate-200/60 dark:border-slate-700/40">
+                                    <form method="post" action="{% url 'sessions:postpone' pk=session.pk %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="redirect_to" value="case">
+                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-amber-700 dark:text-amber-400 mb-1">تاريخ الجلسة القادمة <span class="text-red-500">*</span></label>
+                                                <input type="date" name="next_date" required class="w-full px-3 py-2 border-2 border-amber-200 dark:border-amber-700 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition text-slate-900 dark:text-white">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-amber-700 dark:text-amber-400 mb-1">الوقت</label>
+                                                <input type="time" name="next_time" value="{{ session.scheduled_time|time:'H:i'|default:'' }}" class="w-full px-3 py-2 border-2 border-amber-200 dark:border-amber-700 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition text-slate-900 dark:text-white">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-amber-700 dark:text-amber-400 mb-1">سبب التأجيل</label>
+                                                <input type="text" name="postpone_reason" placeholder="اختياري..." class="w-full px-3 py-2 border-2 border-amber-200 dark:border-amber-700 bg-white dark:bg-slate-800 rounded-lg text-sm focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition text-slate-900 dark:text-white">
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button type="submit" class="px-4 py-1.5 rounded-lg text-[11px] font-bold text-white bg-amber-500 hover:bg-amber-600 transition shadow-sm">
+                                                <span class="flex items-center gap-1.5">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                                    تأجيل وإنشاء جلسة جديدة
+                                                </span>
+                                            </button>
+                                            <button type="button" @click="showPostpone=null" class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition">إلغاء</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center py-16">
+                    <div class="w-20 h-20 bg-gradient-to-br from-violet-100 to-purple-100 dark:from-violet-900/20 dark:to-purple-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+                        <svg class="w-9 h-9 text-violet-400 dark:text-violet-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25"/></svg>
+                    </div>
+                    <p class="text-sm font-bold text-slate-600 dark:text-slate-300 mb-1">لا توجد جلسات مسجلة</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mb-4">أضف أول جلسة لتتبع مواعيد القضية</p>
+                    <button @click="showAddSession=true"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-l from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 shadow-md shadow-violet-500/25 transition-all active:scale-[.97]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                        إضافة أول جلسة
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ── Documents Tab ── -->
+            <div x-show="activeTab==='documents'" x-transition>
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">المستندات</h3>
+                    <a href="{% url 'documents:list' %}?case={{ case.id }}" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">عرض الكل</a>
+                </div>
+                {% if case.documents.all %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {% for doc in case.documents.all %}
+                    <a href="{% url 'documents:detail' pk=doc.pk %}" class="flex items-start gap-3 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 bg-white/70 dark:bg-slate-700/20 hover:border-cyan-300 dark:hover:border-cyan-700 hover:shadow-md hover:shadow-cyan-500/5 transition-all group" style="animation: fadeSlideUp .4s ease both; animation-delay: {{ forloop.counter0|floatformat:0 }}00ms;">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-100 to-blue-100 dark:from-cyan-900/30 dark:to-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:from-cyan-200 group-hover:to-blue-200 dark:group-hover:from-cyan-900/50 dark:group-hover:to-blue-900/50 transition shadow-sm">
+                            <svg class="w-5 h-5 text-cyan-600 dark:text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h4 class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition">{{ doc.title }}</h4>
+                            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{{ doc.get_document_type_display|default:"مستند" }} · {{ doc.created_at|date:"Y/m/d" }}</p>
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-16">
+                    <div class="w-20 h-20 bg-gradient-to-br from-cyan-100 to-blue-100 dark:from-cyan-900/20 dark:to-blue-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+                        <svg class="w-9 h-9 text-cyan-400 dark:text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                    </div>
+                    <p class="text-sm font-bold text-slate-600 dark:text-slate-300 mb-1">لا توجد مستندات</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">لم يتم رفع أي مستندات لهذه القضية بعد</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ── Invoices Tab ── -->
+            <div x-show="activeTab==='invoices'" x-transition>
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">الفواتير</h3>
+                    <a href="{% url 'invoices:list' %}?case={{ case.id }}" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">عرض الكل</a>
+                </div>
+                {% if case.invoices.all %}
+                <div class="space-y-3">
+                    {% for invoice in case.invoices.all %}
+                    <div class="flex items-center gap-4 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 bg-white/70 dark:bg-slate-700/20 hover:border-emerald-200 dark:hover:border-emerald-700 hover:shadow-md hover:shadow-emerald-500/5 transition-all" style="animation: fadeSlideUp .4s ease both; animation-delay: {{ forloop.counter0|floatformat:0 }}00ms;">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm
+                            {% if invoice.status == 'paid' %}bg-gradient-to-br from-emerald-100 to-green-100 dark:from-emerald-900/30 dark:to-green-900/30
+                            {% elif invoice.status == 'overdue' %}bg-gradient-to-br from-red-100 to-rose-100 dark:from-red-900/30 dark:to-rose-900/30
+                            {% else %}bg-gradient-to-br from-amber-100 to-yellow-100 dark:from-amber-900/30 dark:to-yellow-900/30{% endif %}">
+                            <svg class="w-5 h-5 {% if invoice.status == 'paid' %}text-emerald-600{% elif invoice.status == 'overdue' %}text-red-600{% else %}text-amber-600{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9"/></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <span class="text-xs font-bold text-blue-600 dark:text-blue-400 font-mono">{{ invoice.invoice_number }}</span>
+                            <p class="text-[11px] text-slate-400 dark:text-slate-500">{{ invoice.invoice_date|date:"Y/m/d" }}</p>
+                        </div>
+                        <span class="text-sm font-bold text-slate-700 dark:text-slate-200">{{ invoice.total_amount|floatformat:0 }} {{ office_currency_symbol|default:"ر.س" }}</span>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold shadow-sm
+                            {% if invoice.status == 'paid' %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400
+                            {% elif invoice.status == 'overdue' %}bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400
+                            {% elif invoice.status == 'pending' %}bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400
+                            {% else %}bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400{% endif %}">{{ invoice.get_status_display }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-16">
+                    <div class="w-20 h-20 bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+                        <svg class="w-9 h-9 text-emerald-400 dark:text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75"/></svg>
+                    </div>
+                    <p class="text-sm font-bold text-slate-600 dark:text-slate-300 mb-1">لا توجد فواتير</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">ستظهر الفواتير هنا عند تسجيل دفعات</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ── Expenses Tab ── -->
+            <div x-show="activeTab==='expenses'" x-transition>
+                <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-5">المصروفات</h3>
+                {% if case.expenses.all %}
+                <div class="space-y-3">
+                    {% for expense in case.expenses.all %}
+                    <div class="flex items-center gap-4 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 bg-white/70 dark:bg-slate-700/20 hover:border-red-200 dark:hover:border-red-700 hover:shadow-md hover:shadow-red-500/5 transition-all" style="animation: fadeSlideUp .4s ease both; animation-delay: {{ forloop.counter0|floatformat:0 }}00ms;">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-100 to-rose-100 dark:from-red-900/30 dark:to-rose-900/30 flex items-center justify-center flex-shrink-0 shadow-sm">
+                            <svg class="w-5 h-5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3"/></svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">{{ expense.description|truncatechars:60 }}</span>
+                            <p class="text-[11px] text-slate-400 dark:text-slate-500">{{ expense.expense_date|date:"Y/m/d" }} · {{ expense.get_category_display|default:"—" }}</p>
+                        </div>
+                        <span class="text-sm font-bold text-red-600 dark:text-red-400">{{ expense.amount|floatformat:0 }} {{ office_currency_symbol|default:"ر.س" }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-16">
+                    <div class="w-20 h-20 bg-gradient-to-br from-red-100 to-rose-100 dark:from-red-900/20 dark:to-rose-900/20 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+                        <svg class="w-9 h-9 text-red-400 dark:text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3"/></svg>
+                    </div>
+                    <p class="text-sm font-bold text-slate-600 dark:text-slate-300 mb-1">لا توجد مصروفات</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">لم يتم تسجيل أي مصروفات لهذه القضية</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Delete Modal ═══ -->
+    <div x-show="showDeleteModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4"
+         x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showDeleteModal=false"></div>
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 z-10"
+             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-90 translate-y-4" x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-90">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-red-400 via-red-500 to-rose-500 rounded-t-2xl"></div>
+            <div class="flex items-center gap-4 mb-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-100 to-rose-100 dark:from-red-900/30 dark:to-rose-900/30 flex items-center justify-center shadow-sm shadow-red-500/20">
+                    <svg class="w-7 h-7 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">تأكيد الحذف</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">هل أنت متأكد من حذف هذه القضية؟</p>
+                </div>
+            </div>
+            <p class="text-sm text-slate-600 dark:text-slate-400 mb-6 bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-900/10 dark:to-rose-900/10 p-4 rounded-xl border border-red-200/60 dark:border-red-800/40">
+                سيتم حذف القضية <strong class="text-slate-800 dark:text-slate-200">{{ case.title }}</strong> وجميع البيانات المرتبطة بها نهائياً.
+            </p>
+            <div class="flex items-center gap-3 justify-end">
+                <button @click="showDeleteModal=false" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all">إلغاء</button>
+                <form method="post" action="{% url 'cases:delete' pk=case.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 shadow-sm shadow-red-500/25 transition-all active:scale-[.97]">حذف نهائي</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Transfer Modal ═══ -->
+    <div x-show="showTransferModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4"
+         x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showTransferModal=false"></div>
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 z-10"
+             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-90 translate-y-4" x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-90">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-400 via-indigo-500 to-violet-500 rounded-t-2xl"></div>
+            <div class="flex items-center gap-4 mb-5">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 dark:from-indigo-900/30 dark:to-violet-900/30 flex items-center justify-center shadow-sm shadow-indigo-500/20">
+                    <svg class="w-7 h-7 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">نقل القضية</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">اختر المحامي الذي سيتولى القضية</p>
+                </div>
+            </div>
+            <form method="post" action="{% url 'cases:transfer' pk=case.id %}">
+                {% csrf_token %}
+                {% if case.office_lawyer %}
+                <div class="mb-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl p-3 border border-slate-200 dark:border-slate-600">
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-1">المحامي الحالي</p>
+                    <p class="text-sm font-bold text-slate-900 dark:text-white">{{ case.office_lawyer.name }}</p>
+                </div>
+                {% endif %}
+                <div class="mb-5">
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">المحامي الجديد</label>
+                    <select name="new_lawyer_id" required
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                        <option value="">اختر المحامي...</option>
+                        {% for lawyer in available_lawyers %}
+                        {% if lawyer != case.office_lawyer %}
+                        <option value="{{ lawyer.pk }}">{{ lawyer.name }}{% if lawyer.phone %} — {{ lawyer.phone }}{% endif %}</option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="flex items-center gap-3 justify-end">
+                    <button type="button" @click="showTransferModal=false" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all">إلغاء</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 shadow-sm shadow-indigo-500/25 transition-all active:scale-[.97]">تأكيد النقل</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══ Close Case Modal ═══ -->
+    <div x-show="showCloseModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4"
+         x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showCloseModal=false"></div>
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 z-10"
+             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-90 translate-y-4" x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-90">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 rounded-t-2xl"></div>
+            <div class="flex items-center gap-4 mb-5">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-100 to-orange-100 dark:from-amber-900/30 dark:to-orange-900/30 flex items-center justify-center shadow-sm shadow-amber-500/20">
+                    <svg class="w-7 h-7 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">إغلاق القضية</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">حدد نتيجة إغلاق القضية</p>
+                </div>
+            </div>
+            <form method="post" action="{% url 'cases:close' pk=case.id %}">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">نتيجة الإغلاق</label>
+                    <div class="grid grid-cols-1 gap-2">
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-600 hover:border-green-400 dark:hover:border-green-600 cursor-pointer transition-colors has-[:checked]:border-green-500 has-[:checked]:bg-green-50 dark:has-[:checked]:bg-green-900/20">
+                            <input type="radio" name="close_status" value="closed_won" required class="w-4 h-4 text-green-600 focus:ring-green-500">
+                            <div>
+                                <span class="text-sm font-bold text-green-700 dark:text-green-400">كسب القضية</span>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">حكم لصالح العميل</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-600 hover:border-red-400 dark:hover:border-red-600 cursor-pointer transition-colors has-[:checked]:border-red-500 has-[:checked]:bg-red-50 dark:has-[:checked]:bg-red-900/20">
+                            <input type="radio" name="close_status" value="closed_lost" class="w-4 h-4 text-red-600 focus:ring-red-500">
+                            <div>
+                                <span class="text-sm font-bold text-red-700 dark:text-red-400">خسارة القضية</span>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">حكم ضد العميل</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500 cursor-pointer transition-colors has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50 dark:has-[:checked]:bg-blue-900/20">
+                            <input type="radio" name="close_status" value="closed_settled" class="w-4 h-4 text-blue-600 focus:ring-blue-500">
+                            <div>
+                                <span class="text-sm font-bold text-blue-700 dark:text-blue-400">تسوية</span>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">تم التوصل لاتفاق بين الطرفين</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div class="mb-5">
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">ملاحظات / تفاصيل الحكم <span class="text-slate-400 font-normal">(اختياري)</span></label>
+                    <textarea name="outcome" rows="3" placeholder="تفاصيل الحكم أو نتيجة القضية..."
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white px-4 py-3 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition-all resize-none"></textarea>
+                </div>
+                <div class="flex items-center gap-3 justify-end">
+                    <button type="button" @click="showCloseModal=false" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all">إلغاء</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 shadow-sm shadow-amber-500/25 transition-all active:scale-[.97]">تأكيد الإغلاق</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══ Reopen Case Modal ═══ -->
+    <div x-show="showReopenModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4"
+         x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showReopenModal=false"></div>
+        <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 z-10"
+             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-90 translate-y-4" x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-90">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-green-500 to-teal-400 rounded-t-2xl"></div>
+            <div class="flex items-center gap-4 mb-5">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/30 dark:to-teal-900/30 flex items-center justify-center shadow-sm shadow-emerald-500/20">
+                    <svg class="w-7 h-7 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">إعادة فتح القضية</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">اختر طريقة إعادة فتح القضية</p>
+                </div>
+            </div>
+            <form method="post" action="{% url 'cases:reopen' pk=case.id %}">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">نوع إعادة الفتح</label>
+                    <div class="grid grid-cols-1 gap-2">
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-600 hover:border-violet-400 dark:hover:border-violet-600 cursor-pointer transition-colors has-[:checked]:border-violet-500 has-[:checked]:bg-violet-50 dark:has-[:checked]:bg-violet-900/20">
+                            <input type="radio" name="reopen_status" value="appeal" required class="w-4 h-4 text-violet-600 focus:ring-violet-500">
+                            <div>
+                                <span class="text-sm font-bold text-violet-700 dark:text-violet-400">استئناف</span>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">الطعن على الحكم أمام محكمة الاستئناف</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-600 hover:border-indigo-400 dark:hover:border-indigo-600 cursor-pointer transition-colors has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50 dark:has-[:checked]:bg-indigo-900/20">
+                            <input type="radio" name="reopen_status" value="cassation" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+                            <div>
+                                <span class="text-sm font-bold text-indigo-700 dark:text-indigo-400">تمييز / نقض</span>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">الطعن أمام محكمة التمييز أو النقض</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-600 hover:border-emerald-400 dark:hover:border-emerald-600 cursor-pointer transition-colors has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 dark:has-[:checked]:bg-emerald-900/20">
+                            <input type="radio" name="reopen_status" value="active" class="w-4 h-4 text-emerald-600 focus:ring-emerald-500">
+                            <div>
+                                <span class="text-sm font-bold text-emerald-700 dark:text-emerald-400">إعادة تنشيط</span>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">إعادة فتح القضية كقضية نشطة</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div class="mb-5">
+                    <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">سبب إعادة الفتح <span class="text-slate-400 font-normal">(اختياري)</span></label>
+                    <textarea name="reopen_reason" rows="3" placeholder="سبب أو ملاحظات حول إعادة فتح القضية..."
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all resize-none"></textarea>
+                </div>
+                <div class="flex items-center gap-3 justify-end">
+                    <button type="button" @click="showReopenModal=false" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all">إلغاء</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-sm shadow-emerald-500/25 transition-all active:scale-[.97]">تأكيد إعادة الفتح</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

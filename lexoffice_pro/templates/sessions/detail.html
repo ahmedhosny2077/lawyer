@@ -1,0 +1,441 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}جلسة {{ session.case.case_number }} — {{ session.scheduled_date|date:"Y/m/d" }} — {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="mb-6 text-sm text-slate-500 dark:text-slate-400">
+  <ol class="flex items-center gap-2">
+    <li><a href="{% url 'dashboard:index' %}" class="hover:text-primary-600 transition">الرئيسية</a></li>
+    <li><svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg></li>
+    <li><a href="{% url 'sessions:list' %}" class="hover:text-primary-600 transition">الجلسات</a></li>
+    <li><svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg></li>
+    <li class="text-slate-800 dark:text-white font-medium">{{ session.case.case_number }} — {{ session.scheduled_date|date:"Y/m/d" }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div x-data="{ showPostpone: false }">
+
+  <!-- ============ Hero Header ============ -->
+  <div class="relative overflow-hidden bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 mb-6">
+    {% if session.result == 'postponed' %}
+    <div class="h-1.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-400"></div>
+    {% elif session.result == 'ruled' %}
+    <div class="h-1.5 bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500"></div>
+    {% elif session.result == 'cancelled' or session.result == 'absent' %}
+    <div class="h-1.5 bg-gradient-to-r from-red-500 via-rose-500 to-pink-500"></div>
+    {% elif session.result == 'settled' %}
+    <div class="h-1.5 bg-gradient-to-r from-teal-500 via-cyan-500 to-blue-500"></div>
+    {% elif session.result == 'pleaded' or session.result == 'adjourned' %}
+    <div class="h-1.5 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500"></div>
+    {% else %}
+    <div class="h-1.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+    {% endif %}
+
+    <div class="p-6 sm:p-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div class="flex items-center gap-5">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0
+            {% if session.result == 'postponed' %}bg-gradient-to-br from-amber-500 to-orange-600 shadow-amber-500/25
+            {% elif session.result == 'ruled' %}bg-gradient-to-br from-emerald-500 to-green-600 shadow-emerald-500/25
+            {% elif session.result == 'cancelled' or session.result == 'absent' %}bg-gradient-to-br from-red-500 to-rose-600 shadow-red-500/25
+            {% elif session.result == 'settled' %}bg-gradient-to-br from-teal-500 to-cyan-600 shadow-teal-500/25
+            {% elif session.result == 'pleaded' or session.result == 'adjourned' %}bg-gradient-to-br from-blue-500 to-indigo-600 shadow-blue-500/25
+            {% else %}bg-gradient-to-br from-indigo-500 to-purple-600 shadow-indigo-500/25{% endif %}">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-3 mb-1.5">
+              <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white">
+                {% if session.session_number %}الجلسة رقم {{ session.session_number }}{% else %}تفاصيل الجلسة{% endif %}
+              </h1>
+              {% if session.result == 'postponed' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 ring-1 ring-amber-200 dark:ring-amber-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>مؤجلة
+                </span>
+              {% elif session.result == 'ruled' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 ring-1 ring-emerald-200 dark:ring-emerald-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>محكومة
+                </span>
+              {% elif session.result == 'pleaded' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 ring-1 ring-blue-200 dark:ring-blue-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>مرافعة
+                </span>
+              {% elif session.result == 'adjourned' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400 ring-1 ring-indigo-200 dark:ring-indigo-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>مرفوعة للقرار
+                </span>
+              {% elif session.result == 'settled' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 ring-1 ring-teal-200 dark:ring-teal-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>تسوية
+                </span>
+              {% elif session.result == 'absent' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 ring-1 ring-red-200 dark:ring-red-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>غياب
+                </span>
+              {% elif session.result == 'cancelled' %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-600 line-through">
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>ملغاة
+                </span>
+              {% else %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 ring-1 ring-blue-200 dark:ring-blue-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>قادمة
+                </span>
+              {% endif %}
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+                {{ session.scheduled_date|date:"l، d F Y" }}
+              </span>
+              {% if session.scheduled_time %}
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                {{ session.scheduled_time|time:"H:i" }}
+              </span>
+              {% endif %}
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21"/></svg>
+                {{ session.get_session_type_display }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2 flex-wrap flex-shrink-0">
+          <a href="{% url 'sessions:update' session.pk %}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+            تعديل
+          </a>
+          {% if not session.result %}
+          <button @click="showPostpone = !showPostpone" class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-xl text-sm font-medium transition-all shadow-sm shadow-amber-500/20">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z"/></svg>
+            تأجيل الجلسة
+          </button>
+          {% endif %}
+          <a href="{% url 'cases:detail' session.case.pk %}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.25c0 1.094-.787 2.036-1.872 2.18-2.087.277-4.216.42-6.378.42s-4.291-.143-6.378-.42c-1.085-.144-1.872-1.086-1.872-2.18v-4.25m16.5 0a2.18 2.18 0 00.75-1.661V8.706c0-1.081-.768-2.015-1.837-2.175a48.114 48.114 0 00-3.413-.387m4.5 8.006c-.194.165-.42.295-.673.38A23.978 23.978 0 0112 15.75c-2.648 0-5.195-.429-7.577-1.22a2.016 2.016 0 01-.673-.38m0 0A2.18 2.18 0 013 12.489V8.706c0-1.081.768-2.015 1.837-2.175a48.111 48.111 0 013.413-.387m7.5 0V5.25A2.25 2.25 0 0013.5 3h-3a2.25 2.25 0 00-2.25 2.25v.894m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+            عرض القضية
+          </a>
+          <a href="{% url 'sessions:list' %}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600 transition-all shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+            العودة
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Postpone Inline Form ============ -->
+  <div x-show="showPostpone" x-cloak x-transition class="mb-6">
+    <form method="post" action="{% url 'sessions:postpone' session.pk %}" class="bg-amber-50 dark:bg-amber-900/10 border-2 border-amber-200 dark:border-amber-800 rounded-2xl p-6">
+      {% csrf_token %}
+      <h3 class="text-base font-bold text-amber-800 dark:text-amber-300 flex items-center gap-2 mb-4">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        تأجيل الجلسة إلى تاريخ جديد
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+        <div>
+          <label class="block text-sm font-semibold text-amber-700 dark:text-amber-400 mb-1.5">تاريخ الجلسة القادمة *</label>
+          <input type="date" name="next_date" required class="w-full px-4 py-2.5 border-2 border-amber-200 dark:border-amber-700 bg-white dark:bg-slate-900 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition text-slate-900 dark:text-white">
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-amber-700 dark:text-amber-400 mb-1.5">الوقت (اختياري)</label>
+          <input type="time" name="next_time" class="w-full px-4 py-2.5 border-2 border-amber-200 dark:border-amber-700 bg-white dark:bg-slate-900 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition text-slate-900 dark:text-white">
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-amber-700 dark:text-amber-400 mb-1.5">سبب التأجيل</label>
+          <input type="text" name="postpone_reason" placeholder="مثال: طلب المدعى عليه..." class="w-full px-4 py-2.5 border-2 border-amber-200 dark:border-amber-700 bg-white dark:bg-slate-900 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition text-slate-900 dark:text-white placeholder-slate-400">
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl text-sm font-bold transition-all shadow-sm">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+          تأكيد التأجيل
+        </button>
+        <button type="button" @click="showPostpone = false" class="px-5 py-2.5 text-sm font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/20 rounded-xl transition-colors">إلغاء</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============ Info Cards Row ============ -->
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 relative overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="absolute top-0 left-0 w-20 h-20 bg-gradient-to-br from-violet-500 to-violet-600 opacity-[0.04] rounded-full -translate-x-6 -translate-y-6"></div>
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-violet-500/20">
+          <span class="text-lg font-extrabold text-white">{{ session.session_number|default:"—" }}</span>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold">رقم الجلسة</p>
+          <p class="text-sm font-bold text-slate-900 dark:text-white truncate">{% if session.session_number %}{{ session.session_number }} من {{ session.case.court_sessions.count }}{% else %}—{% endif %}</p>
+        </div>
+      </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 relative overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="absolute top-0 left-0 w-20 h-20 bg-gradient-to-br from-indigo-500 to-indigo-600 opacity-[0.04] rounded-full -translate-x-6 -translate-y-6"></div>
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-indigo-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21"/></svg>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold">المحكمة</p>
+          <p class="text-sm font-bold text-slate-900 dark:text-white truncate">{{ session.court_name|default:"—" }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 relative overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="absolute top-0 left-0 w-20 h-20 bg-gradient-to-br from-purple-500 to-purple-600 opacity-[0.04] rounded-full -translate-x-6 -translate-y-6"></div>
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-purple-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"/></svg>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold">القاعة</p>
+          <p class="text-sm font-bold text-slate-900 dark:text-white truncate">{{ session.court_room|default:"—" }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 relative overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="absolute top-0 left-0 w-20 h-20 bg-gradient-to-br from-blue-500 to-blue-600 opacity-[0.04] rounded-full -translate-x-6 -translate-y-6"></div>
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold">القاضي</p>
+          <p class="text-sm font-bold text-slate-900 dark:text-white truncate">{{ session.judge_name|default:"—" }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-5 relative overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="absolute top-0 left-0 w-20 h-20 bg-gradient-to-br from-emerald-500 to-emerald-600 opacity-[0.04] rounded-full -translate-x-6 -translate-y-6"></div>
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-emerald-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold">المحامي</p>
+          <p class="text-sm font-bold text-slate-900 dark:text-white truncate">{% if session.office_lawyer %}{{ session.office_lawyer.name }}{% elif session.attending_lawyer %}{{ session.attending_lawyer.get_full_name }}{% else %}—{% endif %}</p>
+          {% if session.office_lawyer.phone %}<p class="text-[10px] text-slate-400 mt-0.5" dir="ltr">{{ session.office_lawyer.phone }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Main Grid ============ -->
+  <div class="grid grid-cols-1 xl:grid-cols-5 lg:grid-cols-3 gap-6">
+
+    <!-- Left Column (wider) -->
+    <div class="xl:col-span-3 lg:col-span-2 space-y-6">
+
+      <!-- Session Details -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+          <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+            تفاصيل الجلسة
+          </h2>
+        </div>
+        <div class="p-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+            <div class="p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">نوع الجلسة</p>
+              <p class="text-sm font-bold text-slate-900 dark:text-white">{{ session.get_session_type_display }}</p>
+              {% if session.session_type_ref %}
+              <p class="text-xs text-slate-400 mt-0.5">{{ session.session_type_ref.name }}</p>
+              {% endif %}
+            </div>
+            <div class="p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التاريخ والوقت المقرر</p>
+              <p class="text-sm font-bold text-slate-900 dark:text-white">
+                {{ session.scheduled_date|date:"Y/m/d" }}
+                {% if session.scheduled_time %} — {{ session.scheduled_time|time:"H:i" }}{% endif %}
+              </p>
+            </div>
+            {% if session.actual_date %}
+            <div class="p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التاريخ الفعلي</p>
+              <p class="text-sm font-bold text-slate-900 dark:text-white">{{ session.actual_date|date:"Y/m/d" }}</p>
+            </div>
+            {% endif %}
+            <div class="p-4 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التذكير</p>
+              <p class="text-sm font-bold text-slate-900 dark:text-white">قبل {{ session.reminder_days_before }} أيام</p>
+              <p class="text-xs mt-0.5 {% if session.reminder_sent %}text-emerald-500{% else %}text-amber-500{% endif %}">
+                {% if session.reminder_sent %}تم الإرسال{% else %}لم يُرسل بعد{% endif %}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result Section -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+          <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            نتيجة الجلسة
+          </h2>
+        </div>
+        <div class="p-6">
+          {% if session.result %}
+          <div class="flex items-center gap-3 mb-4">
+            {% if session.result == 'postponed' %}
+            <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center"><svg class="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <div><p class="text-sm font-bold text-amber-700 dark:text-amber-400">مؤجلة</p><p class="text-xs text-slate-500">تم تأجيل الجلسة لتاريخ آخر</p></div>
+            {% elif session.result == 'ruled' %}
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center"><svg class="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <div><p class="text-sm font-bold text-emerald-700 dark:text-emerald-400">صدور حكم</p><p class="text-xs text-slate-500">تم إصدار حكم في القضية</p></div>
+            {% elif session.result == 'pleaded' %}
+            <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center"><svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/></svg></div>
+            <div><p class="text-sm font-bold text-blue-700 dark:text-blue-400">تمت المرافعة</p><p class="text-xs text-slate-500">تم تقديم المرافعات</p></div>
+            {% elif session.result == 'adjourned' %}
+            <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center"><svg class="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg></div>
+            <div><p class="text-sm font-bold text-indigo-700 dark:text-indigo-400">مرفوعة للقرار</p><p class="text-xs text-slate-500">تم رفع الجلسة في انتظار القرار</p></div>
+            {% elif session.result == 'settled' %}
+            <div class="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center"><svg class="w-5 h-5 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg></div>
+            <div><p class="text-sm font-bold text-teal-700 dark:text-teal-400">تسوية</p><p class="text-xs text-slate-500">تم التوصل لتسوية</p></div>
+            {% elif session.result == 'absent' %}
+            <div class="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center"><svg class="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg></div>
+            <div><p class="text-sm font-bold text-red-700 dark:text-red-400">غياب</p><p class="text-xs text-slate-500">غياب أحد الأطراف</p></div>
+            {% elif session.result == 'cancelled' %}
+            <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center"><svg class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></div>
+            <div><p class="text-sm font-bold text-slate-600 dark:text-slate-400">ملغاة</p><p class="text-xs text-slate-500">تم إلغاء الجلسة</p></div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="flex items-center gap-3 p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-xl">
+            <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0"><svg class="w-5 h-5 text-blue-600 dark:text-blue-400 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <div><p class="text-sm font-bold text-blue-700 dark:text-blue-300">في الانتظار</p><p class="text-xs text-blue-600 dark:text-blue-400">لم يتم تحديد نتيجة الجلسة بعد</p></div>
+          </div>
+          {% endif %}
+
+          {% if session.result == 'ruled' and session.ruling_details %}
+          <div class="mt-4 p-5 bg-gradient-to-l from-emerald-50 to-green-50 dark:from-emerald-900/10 dark:to-green-900/10 border-2 border-emerald-200 dark:border-emerald-800 rounded-xl">
+            <h4 class="text-sm font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 mb-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+              تفاصيل الحكم
+            </h4>
+            <p class="text-sm text-emerald-700 dark:text-emerald-300 whitespace-pre-wrap leading-relaxed">{{ session.ruling_details }}</p>
+          </div>
+          {% endif %}
+
+          {% if session.next_session_date %}
+          <div class="mt-4 p-4 bg-gradient-to-l from-blue-50 to-indigo-50 dark:from-blue-900/10 dark:to-indigo-900/10 border-2 border-blue-200 dark:border-blue-800 rounded-xl flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20">
+              <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-blue-600 dark:text-blue-400">الجلسة القادمة</p>
+              <p class="text-base font-extrabold text-blue-800 dark:text-blue-200">{{ session.next_session_date|date:"l، d F Y" }}</p>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Notes -->
+      {% if session.notes %}
+      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+          <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0M19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+            الملاحظات
+          </h2>
+        </div>
+        <div class="p-6">
+          <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">{{ session.notes }}</p>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- ============ Right Sidebar ============ -->
+    <div class="xl:col-span-2 space-y-6">
+
+      <!-- Case Card -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.25c0 1.094-.787 2.036-1.872 2.18-2.087.277-4.216.42-6.378.42s-4.291-.143-6.378-.42c-1.085-.144-1.872-1.086-1.872-2.18v-4.25m16.5 0a2.18 2.18 0 00.75-1.661V8.706c0-1.081-.768-2.015-1.837-2.175a48.114 48.114 0 00-3.413-.387m4.5 8.006c-.194.165-.42.295-.673.38A23.978 23.978 0 0112 15.75c-2.648 0-5.195-.429-7.577-1.22a2.016 2.016 0 01-.673-.38m0 0A2.18 2.18 0 013 12.489V8.706c0-1.081.768-2.015 1.837-2.175a48.111 48.111 0 013.413-.387m7.5 0V5.25A2.25 2.25 0 0013.5 3h-3a2.25 2.25 0 00-2.25 2.25v.894m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+            القضية المرتبطة
+          </h3>
+        </div>
+        <div class="p-6">
+          <a href="{% url 'cases:detail' session.case.pk %}" class="block group">
+            <div class="flex items-start gap-4">
+              <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white flex items-center justify-center flex-shrink-0 shadow-lg shadow-purple-500/20">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.25c0 1.094-.787 2.036-1.872 2.18-2.087.277-4.216.42-6.378.42s-4.291-.143-6.378-.42c-1.085-.144-1.872-1.086-1.872-2.18v-4.25"/></svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-base font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition">{{ session.case.title }}</p>
+                <p class="text-sm font-mono text-slate-500 dark:text-slate-400 mt-1">{{ session.case.case_number }}</p>
+                {% if session.case.client %}
+                <div class="flex items-center gap-2 mt-2.5 p-2.5 bg-slate-50 dark:bg-slate-700/30 rounded-lg">
+                  <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/></svg>
+                  <span class="text-sm text-slate-600 dark:text-slate-300 font-medium">{{ session.case.client }}</span>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+          </a>
+        </div>
+      </div>
+
+      <!-- Timeline Info -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+            معلومات إضافية
+          </h3>
+        </div>
+        <div class="p-6 space-y-4">
+          {% if session.session_number %}
+          <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">رقم الجلسة في القضية</span>
+            <span class="text-sm font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20 px-3 py-1.5 rounded-lg">{{ session.session_number }} / {{ session.case.court_sessions.count }}</span>
+          </div>
+          {% endif %}
+          <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">تاريخ الإنشاء</span>
+            <span class="text-sm text-slate-700 dark:text-slate-300">{{ session.created_at|date:"Y/m/d H:i" }}</span>
+          </div>
+          <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">آخر تحديث</span>
+            <span class="text-sm text-slate-700 dark:text-slate-300">{{ session.updated_at|date:"Y/m/d H:i" }}</span>
+          </div>
+          <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">نوع الجلسة</span>
+            <span class="text-sm font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-600 px-3 py-1.5 rounded-lg shadow-sm">{{ session.get_session_type_display }}</span>
+          </div>
+          {% if session.actual_date %}
+          <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">التاريخ الفعلي</span>
+            <span class="text-sm text-slate-700 dark:text-slate-300">{{ session.actual_date|date:"Y/m/d" }}</span>
+          </div>
+          {% endif %}
+          <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">حالة التذكير</span>
+            {% if session.reminder_sent %}
+            <span class="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-3 py-1.5 rounded-lg">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>تم الإرسال
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1.5 text-sm font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-3 py-1.5 rounded-lg">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>معلق
+            </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

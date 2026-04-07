@@ -1,0 +1,232 @@
+{% extends "base_app.html" %}
+
+{% block title %}قائمة المحاكم - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="mb-6" aria-label="Breadcrumb">
+  <ol class="flex items-center gap-2 text-sm">
+    <li><a href="{% url 'dashboard:index' %}" class="text-gray-400 hover:text-primary-600 transition-colors">الرئيسية</a></li>
+    <li class="flex items-center gap-2"><svg class="w-4 h-4 text-gray-300 rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg><a href="{% url 'settings_app:general' %}" class="text-gray-400 hover:text-primary-600 transition-colors">الإعدادات</a></li>
+    <li class="flex items-center gap-2"><svg class="w-4 h-4 text-gray-300 rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg><span class="text-gray-900 font-medium">المحاكم</span></li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row gap-6" x-data="{ showModal: false, editMode: false, courtData: { id: '', name: '', court_type: '', address: '', phone: '', is_active: true }, showDeleteModal: false, deleteCourtId: null }">
+  <!-- Settings Navigation Sidebar -->
+  <div class="lg:w-56 flex-shrink-0">
+    <nav class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden sticky top-20">
+      <div class="p-3 border-b border-gray-100">
+        <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-3">الإعدادات</h3>
+      </div>
+      <div class="p-2 space-y-0.5">
+        <a href="{% url 'settings_app:general' %}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+          <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          عام
+        </a>
+        <a href="{% url 'settings_app:users' %}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+          <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+          المستخدمون
+        </a>
+        <a href="{% url 'settings_app:courts' %}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium bg-primary-50 text-primary-700 border-r-2 border-primary-600">
+          <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z"/></svg>
+          المحاكم
+        </a>
+        <a href="{% url 'settings_app:invoice' %}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+          <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185z"/></svg>
+          الفواتير
+        </a>
+        <a href="{% url 'settings_app:backup' %}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+          <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+          النسخ الاحتياطي
+        </a>
+        <a href="{% url 'settings_app:integrations' %}" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors">
+          <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+          التكاملات
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Main Content Area -->
+  <div class="flex-1 min-w-0">
+    {% if messages %}
+    <div class="mb-4 space-y-2">
+      {% for message in messages %}
+      <div class="flex items-center gap-2 p-3 rounded-lg text-sm {% if message.tags == 'success' %}bg-green-50 text-green-700 border border-green-200{% elif message.tags == 'error' %}bg-red-50 text-red-700 border border-red-200{% else %}bg-blue-50 text-blue-700 border border-blue-200{% endif %}">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        {{ message }}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-xl font-bold text-gray-900">قائمة المحاكم</h1>
+        <p class="text-sm text-gray-500 mt-1">إدارة المحاكم وبياناتها</p>
+      </div>
+      <button @click="editMode = false; courtData = { id: '', name: '', court_type: '', address: '', phone: '', is_active: true }; showModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 focus:ring-2 focus:ring-primary-500/20 transition-colors shadow-sm">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        إضافة محكمة
+      </button>
+    </div>
+
+    <!-- Courts Table -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-gray-100 bg-gray-50/50">
+              <th class="text-right px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">اسم المحكمة</th>
+              <th class="text-right px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">النوع</th>
+              <th class="text-right px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">العنوان</th>
+              <th class="text-right px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">الهاتف</th>
+              <th class="text-right px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">الحالة</th>
+              <th class="text-center px-5 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-50">
+            {% for court in courts %}
+            <tr class="hover:bg-gray-50/50 transition-colors">
+              <td class="px-5 py-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z"/></svg>
+                  </div>
+                  <span class="font-medium text-gray-900">{{ court.name }}</span>
+                </div>
+              </td>
+              <td class="px-5 py-4">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium
+                  {% if court.court_type == 'civil' %}bg-blue-50 text-blue-700 ring-1 ring-blue-600/10
+                  {% elif court.court_type == 'criminal' %}bg-red-50 text-red-700 ring-1 ring-red-600/10
+                  {% elif court.court_type == 'commercial' %}bg-purple-50 text-purple-700 ring-1 ring-purple-600/10
+                  {% elif court.court_type == 'family' %}bg-pink-50 text-pink-700 ring-1 ring-pink-600/10
+                  {% elif court.court_type == 'administrative' %}bg-amber-50 text-amber-700 ring-1 ring-amber-600/10
+                  {% else %}bg-gray-50 text-gray-700 ring-1 ring-gray-600/10{% endif %}">
+                  {{ court.get_court_type_display }}
+                </span>
+              </td>
+              <td class="px-5 py-4 text-gray-600 text-xs max-w-[200px] truncate">{{ court.address|default:"-" }}</td>
+              <td class="px-5 py-4 text-gray-600" dir="ltr">{{ court.phone|default:"-" }}</td>
+              <td class="px-5 py-4">
+                {% if court.is_active %}
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 ring-1 ring-green-600/10">
+                  <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                  نشطة
+                </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-500 ring-1 ring-gray-400/10">
+                  <span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+                  معطّلة
+                </span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-4 text-center">
+                <div class="flex items-center justify-center gap-1">
+                  <button @click="editMode = true; courtData = { id: {{ court.id }}, name: '{{ court.name|escapejs }}', court_type: '{{ court.court_type }}', address: '{{ court.address|escapejs }}', phone: '{{ court.phone|escapejs }}', is_active: {{ court.is_active|yesno:'true,false' }} }; showModal = true" class="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors" title="تعديل">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/></svg>
+                  </button>
+                  <button @click="deleteCourtId = {{ court.id }}; showDeleteModal = true" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="حذف">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="px-5 py-12 text-center">
+                <div class="flex flex-col items-center">
+                  <svg class="w-12 h-12 text-gray-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z"/></svg>
+                  <p class="text-gray-500 font-medium">لا توجد محاكم مسجلة</p>
+                  <p class="text-gray-400 text-xs mt-1">ابدأ بإضافة المحاكم للنظام</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Add/Edit Court Modal -->
+    <div x-show="showModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+      <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-black/50" @click="showModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 z-10" @click.away="showModal = false">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-lg font-bold text-gray-900" x-text="editMode ? 'تعديل المحكمة' : 'إضافة محكمة جديدة'"></h3>
+            <button @click="showModal = false" class="text-gray-400 hover:text-gray-600 transition-colors"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+          </div>
+          <form method="post" action="{% url 'settings_app:courts' %}" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" :value="editMode ? 'edit' : 'add'">
+            <template x-if="editMode"><input type="hidden" name="court_id" :value="courtData.id"></template>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">اسم المحكمة</label>
+              <input type="text" name="name" :value="courtData.name" required class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">نوع المحكمة</label>
+              <select name="court_type" x-init="$watch('courtData', () => { $el.value = courtData.court_type })" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors">
+                <option value="">-- اختر النوع --</option>
+                <option value="civil">مدنية</option>
+                <option value="criminal">جزائية</option>
+                <option value="commercial">تجارية</option>
+                <option value="family">أحوال شخصية</option>
+                <option value="administrative">إدارية</option>
+                <option value="labor">عمل</option>
+                <option value="appeal">استئناف</option>
+                <option value="cassation">تمييز</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">العنوان</label>
+              <textarea name="address" :value="courtData.address" rows="2" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors resize-none" x-text="courtData.address"></textarea>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">الهاتف</label>
+              <input type="tel" name="phone" :value="courtData.phone" class="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-colors" dir="ltr">
+            </div>
+            <div class="flex items-center gap-3">
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" name="is_active" class="sr-only peer" :checked="courtData.is_active">
+                <div class="w-10 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-primary-500/20 rounded-full peer peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-600 rtl:peer-checked:after:translate-x-full"></div>
+              </label>
+              <span class="text-sm font-medium text-gray-700">محكمة نشطة</span>
+            </div>
+            <div class="flex items-center justify-end gap-3 pt-3 border-t border-gray-100">
+              <button type="button" @click="showModal = false" class="px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">إلغاء</button>
+              <button type="submit" class="px-4 py-2.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors shadow-sm" x-text="editMode ? 'حفظ التعديلات' : 'إضافة المحكمة'"></button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div x-show="showDeleteModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+      <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-black/50" @click="showDeleteModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 z-10 text-center">
+          <div class="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+            <svg class="w-7 h-7 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-gray-900 mb-2">تأكيد الحذف</h3>
+          <p class="text-sm text-gray-500 mb-5">هل أنت متأكد من حذف هذه المحكمة؟ سيتم أيضاً إلغاء ارتباطها بالقضايا.</p>
+          <form method="post" action="{% url 'settings_app:courts' %}" class="flex items-center justify-center gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="court_id" :value="deleteCourtId">
+            <button type="button" @click="showDeleteModal = false" class="px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">إلغاء</button>
+            <button type="submit" class="px-4 py-2.5 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors shadow-sm">حذف المحكمة</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

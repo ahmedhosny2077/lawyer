@@ -1,0 +1,435 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}المصروفات - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card { position: relative; overflow: hidden; }
+    .stat-card .decoration {
+        position: absolute;
+        top: -20px;
+        left: -20px;
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        opacity: 0.1;
+    }
+    .table-row-hover { transition: all 0.2s ease; }
+    .table-row-hover:hover { transform: translateX(-2px); }
+    .filter-input { transition: all 0.2s ease; }
+    .filter-input:focus { transform: translateY(-1px); }
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(16px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up { animation: fadeInUp 0.5s ease forwards; }
+    .animate-delay-1 { animation-delay: 0.1s; opacity: 0; }
+    .animate-delay-2 { animation-delay: 0.2s; opacity: 0; }
+    .animate-delay-3 { animation-delay: 0.3s; opacity: 0; }
+    .animate-delay-4 { animation-delay: 0.4s; opacity: 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="{ deleteModal: false, deleteUrl: '', deleteTitle: '' }">
+
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 animate-fade-in-up">
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-rose-500/30">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 dark:text-white">المصروفات</h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">تتبع وإدارة جميع مصروفات المكتب</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <a href="{% url 'expenses:categories' %}"
+               class="inline-flex items-center gap-2 px-5 py-2.5 border-2 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-xl text-sm font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-all duration-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/>
+                </svg>
+                إدارة التصنيفات
+            </a>
+            <a href="{% url 'expenses:create' %}"
+               class="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-l from-rose-500 to-red-600 text-white rounded-xl text-sm font-semibold hover:from-rose-600 hover:to-red-700 transition-all duration-200 shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 hover:-translate-y-0.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                </svg>
+                إضافة مصروف
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
+        <!-- Total Expenses -->
+        <div class="stat-card bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/60 p-5 animate-fade-in-up animate-delay-1">
+            <div class="decoration bg-rose-500"></div>
+            <div class="flex items-center justify-between mb-4 relative">
+                <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">إجمالي المصروفات</span>
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-rose-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+            <p class="text-3xl font-bold text-slate-900 dark:text-white relative">
+                {{ summary.total_amount|default:"0"|intcomma }}
+                <span class="text-sm font-medium text-slate-400 dark:text-slate-500 mr-1">{{ office_currency_symbol|default:"ر.س" }}</span>
+            </p>
+        </div>
+
+        <!-- This Month -->
+        <div class="stat-card bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/60 p-5 animate-fade-in-up animate-delay-2">
+            <div class="decoration bg-amber-500"></div>
+            <div class="flex items-center justify-between mb-4 relative">
+                <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">مصروفات هذا الشهر</span>
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+            </div>
+            <p class="text-3xl font-bold text-slate-900 dark:text-white relative">
+                {{ summary.this_month_amount|default:"0"|intcomma }}
+                <span class="text-sm font-medium text-slate-400 dark:text-slate-500 mr-1">{{ office_currency_symbol|default:"ر.س" }}</span>
+            </p>
+        </div>
+
+        <!-- Count -->
+        <div class="stat-card bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/60 p-5 animate-fade-in-up animate-delay-3">
+            <div class="decoration bg-indigo-500"></div>
+            <div class="flex items-center justify-between mb-4 relative">
+                <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">عدد العمليات</span>
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                </div>
+            </div>
+            <p class="text-3xl font-bold text-slate-900 dark:text-white relative">
+                {{ summary.count|default:"0"|intcomma }}
+            </p>
+        </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/60 p-5 mb-8 animate-fade-in-up animate-delay-4">
+        <form method="get" action="{% url 'expenses:list' %}" class="flex flex-col lg:flex-row lg:items-end gap-4">
+            <!-- Search Input -->
+            <div class="flex-1">
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">بحث</label>
+                <div class="relative group" x-data="{ focused: false }">
+                    <div class="absolute -inset-[2.5px] rounded-[18px] bg-gradient-to-l from-rose-500 via-pink-400 to-rose-600 transition-all duration-500 -z-0" :class="focused ? 'opacity-100 shadow-lg shadow-rose-500/25' : 'opacity-75 group-hover:opacity-90'"></div>
+                    <div class="relative z-10 flex items-center bg-white dark:bg-slate-900 rounded-2xl overflow-hidden" :class="focused && 'ring-4 ring-rose-400/15'">
+                        <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                            <svg class="w-5 h-5 transition-all duration-300" :class="focused ? 'text-rose-500 scale-110' : 'text-rose-400/60'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                        </div>
+                        <input type="text" name="q" value="{{ request.GET.q }}"
+                               placeholder="بحث بالعنوان أو الوصف..."
+                               @focus="focused = true" @blur="focused = false"
+                               @input.debounce.500ms="$el.closest('form').submit()"
+                               class="w-full pr-11 pl-4 py-3.5 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none">
+                        <div class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" x-show="!focused" x-transition>
+                            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-rose-600 bg-rose-50 dark:bg-rose-900/30 dark:text-rose-400">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+                                المصروفات
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category Dropdown -->
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">التصنيف</label>
+                <select name="category"
+                        class="filter-input w-full lg:w-44 px-3 py-2.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 dark:focus:border-rose-400 outline-none transition-all">
+                    <option value="">كل التصنيفات</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.pk }}" {% if request.GET.category == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Date Range -->
+            <div class="flex items-end gap-2">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">من تاريخ</label>
+                    <input type="date" name="date_from" value="{{ request.GET.date_from }}"
+                           class="filter-input px-3 py-2.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 dark:focus:border-rose-400 outline-none transition-all">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">إلى تاريخ</label>
+                    <input type="date" name="date_to" value="{{ request.GET.date_to }}"
+                           class="filter-input px-3 py-2.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 dark:focus:border-rose-400 outline-none transition-all">
+                </div>
+            </div>
+
+            <!-- Filter Actions -->
+            <div class="flex items-end gap-2">
+                <button type="submit"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-l from-rose-500 to-red-600 text-white rounded-xl text-sm font-semibold hover:from-rose-600 hover:to-red-700 transition-all duration-200 shadow-md shadow-rose-500/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    بحث
+                </button>
+                {% if request.GET.q or request.GET.category or request.GET.date_from or request.GET.date_to %}
+                <a href="{% url 'expenses:list' %}"
+                   class="inline-flex items-center gap-1 px-4 py-2.5 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                    مسح
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Expenses Table -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/60 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-gradient-to-l from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-700/50 border-b border-slate-200 dark:border-slate-700">
+                        <th class="px-5 py-4 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">التاريخ</th>
+                        <th class="px-5 py-4 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">العنوان</th>
+                        <th class="px-5 py-4 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">التصنيف</th>
+                        <th class="px-5 py-4 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">القضية</th>
+                        <th class="px-5 py-4 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">المبلغ</th>
+                        <th class="px-5 py-4 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">أنشئ بواسطة</th>
+                        <th class="px-5 py-4 text-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-700/50">
+                    {% for expense in expenses %}
+                    <tr class="table-row-hover hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition-colors">
+                        <!-- Date -->
+                        <td class="px-5 py-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center flex-shrink-0">
+                                    <span class="text-xs font-bold text-rose-600 dark:text-rose-400">{{ expense.expense_date|date:"d" }}</span>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ expense.expense_date|date:"Y/m/d" }}</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">{{ expense.expense_date|date:"l" }}</p>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Title + Description -->
+                        <td class="px-5 py-4">
+                            <a href="{% url 'expenses:detail' pk=expense.pk %}" class="font-semibold text-slate-900 dark:text-white hover:text-rose-600 dark:hover:text-rose-400 transition-colors">
+                                {{ expense.title }}
+                            </a>
+                            {% if expense.description %}
+                            <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5 truncate max-w-xs">{{ expense.description|truncatewords:8 }}</p>
+                            {% endif %}
+                        </td>
+
+                        <!-- Category Badge -->
+                        <td class="px-5 py-4">
+                            {% if expense.category %}
+                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-400">
+                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M17.707 9.293a1 1 0 010 1.414l-7 7a1 1 0 01-1.414 0l-7-7A.997.997 0 012 10V5a3 3 0 013-3h5c.256 0 .512.098.707.293l7 7zM5 6a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+                                </svg>
+                                {{ expense.category.name }}
+                            </span>
+                            {% else %}
+                            <span class="text-slate-300 dark:text-slate-600">—</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Case -->
+                        <td class="px-5 py-4">
+                            {% if expense.case %}
+                            <a href="{% url 'cases:detail' pk=expense.case.pk %}"
+                               class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                                </svg>
+                                {{ expense.case }}
+                            </a>
+                            {% else %}
+                            <span class="text-slate-300 dark:text-slate-600">—</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Amount -->
+                        <td class="px-5 py-4">
+                            <span class="text-base font-bold text-red-600 dark:text-red-400">{{ expense.amount|intcomma }}</span>
+                            <span class="text-xs font-medium text-slate-400 dark:text-slate-500 mr-0.5">{{ office_currency_symbol|default:"ر.س" }}</span>
+                        </td>
+
+                        <!-- Created By -->
+                        <td class="px-5 py-4">
+                            {% if expense.created_by %}
+                            <div class="flex items-center gap-2">
+                                <div class="w-7 h-7 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 dark:from-slate-600 dark:to-slate-700 flex items-center justify-center">
+                                    <span class="text-[10px] font-bold text-slate-600 dark:text-slate-300">{{ expense.created_by.get_full_name|default:expense.created_by.username|truncatechars:1 }}</span>
+                                </div>
+                                <span class="text-xs text-slate-500 dark:text-slate-400">{{ expense.created_by.get_full_name|default:expense.created_by.username }}</span>
+                            </div>
+                            {% else %}
+                            <span class="text-slate-300 dark:text-slate-600">—</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Actions -->
+                        <td class="px-5 py-4">
+                            <div class="flex items-center justify-center gap-1">
+                                <a href="{% url 'expenses:detail' pk=expense.pk %}"
+                                   class="p-2 text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-500/10 rounded-xl transition-all" title="عرض">
+                                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </a>
+                                <a href="{% url 'expenses:update' pk=expense.pk %}"
+                                   class="p-2 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 rounded-xl transition-all" title="تعديل">
+                                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                </a>
+                                <button @click="deleteModal = true; deleteUrl = '{% url 'expenses:delete' pk=expense.pk %}'; deleteTitle = '{{ expense.title|escapejs }}'"
+                                        class="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all" title="حذف">
+                                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <!-- Empty State -->
+                    <tr>
+                        <td colspan="7" class="px-5 py-16 text-center">
+                            <div class="flex flex-col items-center gap-4">
+                                <div class="w-20 h-20 rounded-full bg-gradient-to-br from-rose-100 to-red-50 dark:from-rose-500/10 dark:to-red-500/5 flex items-center justify-center">
+                                    <svg class="w-10 h-10 text-rose-300 dark:text-rose-500/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-lg font-bold text-slate-700 dark:text-slate-300 mb-1">لا توجد مصروفات حالياً</p>
+                                    <p class="text-sm text-slate-400 dark:text-slate-500">ابدأ بإضافة أول مصروف لتتبع نفقات المكتب</p>
+                                </div>
+                                <a href="{% url 'expenses:create' %}"
+                                   class="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-l from-rose-500 to-red-600 text-white rounded-xl text-sm font-semibold hover:from-rose-600 hover:to-red-700 transition-all duration-200 shadow-lg shadow-rose-500/30 mt-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                                    </svg>
+                                    إضافة مصروف جديد
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj and page_obj.has_other_pages %}
+    <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/60 px-5 py-4">
+        <div class="text-sm text-slate-500 dark:text-slate-400">
+            عرض <span class="font-semibold text-slate-700 dark:text-slate-300">{{ page_obj.start_index }}</span> -
+            <span class="font-semibold text-slate-700 dark:text-slate-300">{{ page_obj.end_index }}</span>
+            من <span class="font-semibold text-slate-700 dark:text-slate-300">{{ page_obj.paginator.count }}</span> عملية
+        </div>
+        <div class="flex items-center gap-1.5">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}&{{ request.GET.urlencode }}"
+               class="inline-flex items-center gap-1 px-4 py-2 text-sm font-medium border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                </svg>
+                السابق
+            </a>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                <span class="px-3.5 py-2 text-sm bg-gradient-to-l from-rose-500 to-red-600 text-white rounded-xl font-bold shadow-md shadow-rose-500/20">{{ num }}</span>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                <a href="?page={{ num }}&{{ request.GET.urlencode }}"
+                   class="px-3.5 py-2 text-sm font-medium border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-400 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}&{{ request.GET.urlencode }}"
+               class="inline-flex items-center gap-1 px-4 py-2 text-sm font-medium border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                التالي
+                <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                </svg>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Delete Confirmation Modal -->
+    <template x-teleport="body">
+        <div x-show="deleteModal" x-cloak
+             class="fixed inset-0 z-[100] flex items-center justify-center p-4"
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0">
+
+            <!-- Backdrop with blur -->
+            <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="deleteModal = false"></div>
+
+            <!-- Modal Content -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-sm w-full p-7 text-center border border-slate-200/60 dark:border-slate-700/60"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 scale-90 translate-y-4"
+                 x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-200"
+                 x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 scale-90 translate-y-4"
+                 @click.away="deleteModal = false">
+
+                <div class="w-16 h-16 bg-gradient-to-br from-red-100 to-rose-50 dark:from-red-500/15 dark:to-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-5">
+                    <svg class="w-8 h-8 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+                    </svg>
+                </div>
+
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">تأكيد الحذف</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mb-1">هل أنت متأكد من حذف المصروف:</p>
+                <p class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-6" x-text="deleteTitle"></p>
+                <p class="text-xs text-red-400 dark:text-red-500 mb-6">لا يمكن التراجع عن هذا الإجراء</p>
+
+                <div class="flex items-center justify-center gap-3">
+                    <button @click="deleteModal = false"
+                            class="flex-1 px-5 py-2.5 border-2 border-slate-200 dark:border-slate-600 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all">
+                        إلغاء
+                    </button>
+                    <form :action="deleteUrl" method="POST" class="flex-1">
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="w-full px-5 py-2.5 bg-gradient-to-l from-red-500 to-rose-600 text-white rounded-xl text-sm font-semibold hover:from-red-600 hover:to-rose-700 transition-all shadow-lg shadow-red-500/25">
+                            حذف نهائي
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </template>
+
+</div>
+{% endblock %}

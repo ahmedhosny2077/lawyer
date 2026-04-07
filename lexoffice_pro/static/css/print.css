@@ -1,0 +1,148 @@
+/**
+ * LexOffice Pro — طباعة
+ * فواتير، إيصالات، تقارير
+ */
+
+@media print {
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  html {
+    font-size: 12pt;
+  }
+
+  body {
+    margin: 0;
+    padding: 0.5cm;
+    background: #fff !important;
+    line-height: 1.4;
+  }
+
+  /* إخفاء واجهة التطبيق */
+  aside,
+  nav,
+  .sidebar,
+  .navbar,
+  header:not(.print-header),
+  footer:not(.print-footer),
+  .no-print,
+  [data-no-print],
+  button:not(.print-only),
+  .lex-toast-container,
+  #lex-toast-root,
+  .lex-global-search,
+  .breadcrumb-actions {
+    display: none !important;
+  }
+
+  main,
+  .print-main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  a[href]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+
+  a[href^="#"]::after,
+  a[href^="javascript:"]::after {
+    content: "";
+  }
+
+  /* طباعة نظيفة */
+  h1, h2, h3 {
+    page-break-after: avoid;
+    margin-top: 0.75rem;
+  }
+
+  p, li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* جداول — كسر الصفحات */
+  .table-responsive,
+  table {
+    page-break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr,
+  .invoice-line-row {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  th,
+  td {
+    border: 1px solid #ccc !important;
+    padding: 0.35rem 0.5rem !important;
+  }
+
+  /* فاتورة / إيصال */
+  .print-invoice,
+  .invoice-print {
+    max-width: 100%;
+  }
+
+  .print-invoice__header,
+  .invoice-print__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid #000 !important;
+  }
+
+  .print-invoice__meta,
+  .invoice-print__meta {
+    margin-bottom: 1rem;
+  }
+
+  .print-invoice__totals,
+  .invoice-print__totals {
+    margin-top: 1rem;
+    margin-left: auto;
+    width: 40%;
+    max-width: 280px;
+  }
+
+  [dir="rtl"] .print-invoice__totals,
+  [dir="rtl"] .invoice-print__totals {
+    margin-left: 0;
+    margin-right: auto;
+  }
+
+  .print-signature-block {
+    margin-top: 2.5rem;
+    page-break-inside: avoid;
+  }
+
+  canvas {
+    max-height: none !important;
+  }
+}
+
+@page {
+  margin: 1.2cm;
+  size: A4;
+}

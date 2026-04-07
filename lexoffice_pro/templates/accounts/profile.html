@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}الملف الشخصي — {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block breadcrumb %}
+{% include "components/breadcrumb.html" with breadcrumbs=breadcrumbs %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+
+    <!-- Page Header -->
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">الملف الشخصي</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">إدارة معلومات حسابك الشخصية</p>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="space-y-6">
+        {% csrf_token %}
+
+        <!-- Avatar Section -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6" x-data="{ avatarPreview: null }">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-4">الصورة الشخصية</h2>
+            <div class="flex items-center gap-6">
+                <div class="relative">
+                    <div class="w-24 h-24 rounded-2xl overflow-hidden bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
+                        <template x-if="avatarPreview">
+                            <img :src="avatarPreview" loading="lazy" class="w-full h-full object-cover" alt="Preview">
+                        </template>
+                        <template x-if="!avatarPreview">
+                            {% if user.profile.avatar %}
+                            <img src="{{ user.profile.avatar.url }}" loading="lazy" class="w-full h-full object-cover" alt="{{ user.get_full_name }}">
+                            {% else %}
+                            <span class="text-3xl font-bold text-primary-600 dark:text-primary-400">{{ user.first_name|first|default:user.username|first|upper }}</span>
+                            {% endif %}
+                        </template>
+                    </div>
+                </div>
+                <div>
+                    <label class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-primary-600 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 rounded-xl cursor-pointer transition-colors">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                        </svg>
+                        تغيير الصورة
+                        <input type="file" name="avatar" accept="image/*" class="hidden"
+                               @change="avatarPreview = URL.createObjectURL($event.target.files[0])">
+                    </label>
+                    <p class="text-xs text-slate-400 mt-2">JPG, PNG — الحد الأقصى 2 ميجابايت</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Personal Info -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-5">المعلومات الشخصية</h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label for="id_first_name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">الاسم الأول</label>
+                    <input type="text" name="first_name" id="id_first_name"
+                           value="{{ form.first_name.value|default:user.first_name }}"
+                           class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                </div>
+                <div>
+                    <label for="id_last_name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">اسم العائلة</label>
+                    <input type="text" name="last_name" id="id_last_name"
+                           value="{{ form.last_name.value|default:user.last_name }}"
+                           class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                </div>
+                <div>
+                    <label for="id_email" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">البريد الإلكتروني</label>
+                    <input type="email" name="email" id="id_email"
+                           value="{{ form.email.value|default:user.email }}"
+                           class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                </div>
+                <div>
+                    {% include 'includes/phone_input.html' with field_name="phone" field_id="id_phone" field_label="رقم الهاتف" field_value=form.phone.value field_errors=form.phone.errors %}
+                </div>
+            </div>
+
+            <div class="mt-5">
+                <label for="id_bio" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">نبذة مختصرة</label>
+                <textarea name="bio" id="id_bio" rows="3"
+                          class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent resize-none"
+                          placeholder="اكتب نبذة مختصرة عنك...">{{ form.bio.value|default:user.profile.bio|default:'' }}</textarea>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center justify-end gap-3">
+            <a href="{% url 'dashboard:index' %}" class="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl transition-colors">
+                إلغاء
+            </a>
+            <button type="submit" class="px-6 py-2.5 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-colors shadow-sm">
+                حفظ التغييرات
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

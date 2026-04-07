@@ -1,0 +1,377 @@
+{% extends 'base.html' %}
+
+{% block title %}تقرير مخصص - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    @keyframes customSlideUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes shimmerLine { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+
+    .cust-anim { animation: customSlideUp .5s cubic-bezier(.22,1,.36,1) both; }
+    .cust-delay-1 { animation-delay: .05s; }
+    .cust-delay-2 { animation-delay: .1s; }
+    .cust-delay-3 { animation-delay: .15s; }
+    .cust-delay-4 { animation-delay: .2s; }
+
+    .type-card {
+        position: relative; cursor: pointer;
+        transition: all .35s cubic-bezier(.4,0,.2,1);
+        border: 2px solid transparent;
+    }
+    .type-card:hover { transform: translateY(-4px); box-shadow: 0 8px 25px -8px rgba(0,0,0,.1); }
+    .type-card.selected {
+        border-color: var(--tc-color, #6366f1);
+        box-shadow: 0 0 0 3px var(--tc-glow, rgba(99,102,241,.15)), 0 8px 25px -8px rgba(0,0,0,.08);
+        background: var(--tc-bg, #f5f3ff);
+    }
+    .type-card .tc-icon { transition: transform .3s ease; }
+    .type-card:hover .tc-icon, .type-card.selected .tc-icon { transform: scale(1.12); }
+    .type-card .tc-check { opacity: 0; transform: scale(.5); transition: all .25s ease; }
+    .type-card.selected .tc-check { opacity: 1; transform: scale(1); }
+
+    .shimmer-bar {
+        height: 3px; border-radius: 4px;
+        background: linear-gradient(90deg, transparent 0%, var(--sb-color, #6366f1) 50%, transparent 100%);
+        background-size: 200% 100%;
+        animation: shimmerLine 2.5s ease infinite;
+    }
+
+    .result-card { transition: all .3s ease; }
+    .result-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px -8px rgba(0,0,0,.1); }
+
+    .gen-btn { position: relative; overflow: hidden; }
+    .gen-btn::after {
+        content: ''; position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent);
+        transition: left .5s ease;
+    }
+    .gen-btn:hover::after { left: 120%; }
+</style>
+{% endblock %}
+
+{% block breadcrumb %}
+<nav class="flex items-center gap-2 text-sm text-gray-500 mb-6 cust-anim">
+  <a href="{% url 'dashboard:index' %}" class="hover:text-primary-600 transition">الرئيسية</a>
+  <svg class="w-4 h-4 rotate-180 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+  <a href="{% url 'reports:index' %}" class="hover:text-primary-600 transition">التقارير</a>
+  <svg class="w-4 h-4 rotate-180 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+  <span class="text-gray-800 font-semibold">تقرير مخصص</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="mb-8 cust-anim">
+    <div class="flex items-center gap-4">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg" style="box-shadow: 0 8px 25px -5px rgba(99,102,241,.35);">
+            <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+        </div>
+        <div>
+            <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">تقرير مخصص</h1>
+            <p class="text-gray-500 dark:text-gray-400 mt-1">أنشئ تقريراً مخصصاً بتحديد النوع والفترة الزمنية</p>
+        </div>
+    </div>
+</div>
+
+<div x-data="{
+    reportType: '{{ report_type|default:"" }}',
+    showResults: {% if has_results %}true{% else %}false{% endif %}
+}">
+
+    <!-- Report Type Selection -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm p-6 mb-6 cust-anim cust-delay-1">
+        <div class="flex items-center gap-3 mb-5">
+            <div class="w-2 h-8 rounded-full bg-gradient-to-b from-indigo-500 to-purple-500"></div>
+            <h3 class="text-lg font-bold text-gray-800 dark:text-white">اختر نوع التقرير</h3>
+        </div>
+
+        <form method="get" action="{% url 'reports:custom' %}" id="customReportForm">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+
+            <!-- Financial -->
+            <label class="type-card rounded-2xl bg-gray-50 p-5 text-center"
+                   :class="reportType === 'financial' ? 'selected' : ''"
+                   style="--tc-color: #3b82f6; --tc-glow: rgba(59,130,246,.15); --tc-bg: #eff6ff;"
+                   @click="reportType = 'financial'">
+                <input type="radio" name="report_type" value="financial" x-model="reportType" class="sr-only">
+                <div class="tc-icon w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center mb-3 shadow-md" style="box-shadow: 0 4px 15px -3px rgba(59,130,246,.4);">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+                </div>
+                <p class="text-sm font-bold text-gray-800 dark:text-gray-200">مالي</p>
+                <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">إيرادات ومصروفات</p>
+                <div class="tc-check absolute top-2.5 left-2.5 w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                </div>
+            </label>
+
+            <!-- Cases -->
+            <label class="type-card rounded-2xl bg-gray-50 p-5 text-center"
+                   :class="reportType === 'cases' ? 'selected' : ''"
+                   style="--tc-color: #10b981; --tc-glow: rgba(16,185,129,.15); --tc-bg: #ecfdf5;"
+                   @click="reportType = 'cases'">
+                <input type="radio" name="report_type" value="cases" x-model="reportType" class="sr-only">
+                <div class="tc-icon w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center mb-3 shadow-md" style="box-shadow: 0 4px 15px -3px rgba(16,185,129,.4);">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.25c0 1.094-.787 2.036-1.872 2.18-2.087.277-4.216.42-6.378.42s-4.291-.143-6.378-.42c-1.085-.144-1.872-1.086-1.872-2.18v-4.25m16.5 0a2.18 2.18 0 00.75-1.661V8.706c0-1.081-.768-2.015-1.837-2.175a48.114 48.114 0 00-3.413-.387m4.5 8.006c-.194.165-.42.295-.673.38A23.978 23.978 0 0112 15.75c-2.648 0-5.195-.429-7.577-1.22a2.016 2.016 0 01-.673-.38m0 0A2.18 2.18 0 013 12.489V8.706c0-1.081.768-2.015 1.837-2.175a48.111 48.111 0 013.413-.387m7.5 0V5.25A2.25 2.25 0 0013.5 3h-3a2.25 2.25 0 00-2.25 2.25v.894m7.5 0a48.667 48.667 0 00-7.5 0M12 12.75h.008v.008H12v-.008z"/></svg>
+                </div>
+                <p class="text-sm font-bold text-gray-800 dark:text-gray-200">قضايا</p>
+                <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">حالات وتوزيعات</p>
+                <div class="tc-check absolute top-2.5 left-2.5 w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center">
+                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                </div>
+            </label>
+
+            <!-- Sessions -->
+            <label class="type-card rounded-2xl bg-gray-50 p-5 text-center"
+                   :class="reportType === 'sessions' ? 'selected' : ''"
+                   style="--tc-color: #8b5cf6; --tc-glow: rgba(139,92,246,.15); --tc-bg: #f5f3ff;"
+                   @click="reportType = 'sessions'">
+                <input type="radio" name="report_type" value="sessions" x-model="reportType" class="sr-only">
+                <div class="tc-icon w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center mb-3 shadow-md" style="box-shadow: 0 4px 15px -3px rgba(139,92,246,.4);">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <p class="text-sm font-bold text-gray-800 dark:text-gray-200">جلسات</p>
+                <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">نتائج وإحصائيات</p>
+                <div class="tc-check absolute top-2.5 left-2.5 w-5 h-5 rounded-full bg-violet-500 flex items-center justify-center">
+                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                </div>
+            </label>
+
+            <!-- Clients -->
+            <label class="type-card rounded-2xl bg-gray-50 p-5 text-center"
+                   :class="reportType === 'clients' ? 'selected' : ''"
+                   style="--tc-color: #f59e0b; --tc-glow: rgba(245,158,11,.15); --tc-bg: #fffbeb;"
+                   @click="reportType = 'clients'">
+                <input type="radio" name="report_type" value="clients" x-model="reportType" class="sr-only">
+                <div class="tc-icon w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center mb-3 shadow-md" style="box-shadow: 0 4px 15px -3px rgba(245,158,11,.4);">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+                </div>
+                <p class="text-sm font-bold text-gray-800 dark:text-gray-200">عملاء</p>
+                <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">تحليل وتوزيع</p>
+                <div class="tc-check absolute top-2.5 left-2.5 w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center">
+                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                </div>
+            </label>
+
+            <!-- Performance -->
+            <label class="type-card rounded-2xl bg-gray-50 p-5 text-center"
+                   :class="reportType === 'performance' ? 'selected' : ''"
+                   style="--tc-color: #ec4899; --tc-glow: rgba(236,72,153,.15); --tc-bg: #fdf2f8;"
+                   @click="reportType = 'performance'">
+                <input type="radio" name="report_type" value="performance" x-model="reportType" class="sr-only">
+                <div class="tc-icon w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center mb-3 shadow-md" style="box-shadow: 0 4px 15px -3px rgba(236,72,153,.4);">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+                </div>
+                <p class="text-sm font-bold text-gray-800 dark:text-gray-200">أداء</p>
+                <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">أداء المحامين</p>
+                <div class="tc-check absolute top-2.5 left-2.5 w-5 h-5 rounded-full bg-pink-500 flex items-center justify-center">
+                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                </div>
+            </label>
+        </div>
+
+        <!-- Date Range + Generate -->
+        <div class="flex flex-col sm:flex-row items-end gap-4 pt-5 border-t border-gray-100 dark:border-slate-700">
+           <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
+               <div>
+                   <label class="block text-xs font-bold text-gray-400 dark:text-gray-500 mb-1.5 uppercase tracking-wider">من تاريخ</label>
+                   <input type="date" name="date_from" value="{{ request.GET.date_from|default:'' }}"
+                          class="w-full border border-gray-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400 transition">
+               </div>
+               <div>
+                   <label class="block text-xs font-bold text-gray-400 dark:text-gray-500 mb-1.5 uppercase tracking-wider">إلى تاريخ</label>
+                   <input type="date" name="date_to" value="{{ request.GET.date_to|default:'' }}"
+                          class="w-full border border-gray-200 dark:border-slate-600 rounded-xl px-4 py-2.5 text-sm bg-white dark:bg-slate-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400 transition">
+               </div>
+            </div>
+
+            <div class="flex items-center gap-3 flex-shrink-0">
+                <button type="submit"
+                        class="gen-btn inline-flex items-center gap-2.5 bg-gradient-to-l from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white px-7 py-2.5 rounded-xl font-bold text-sm shadow-md hover:shadow-lg transition-all duration-300" style="box-shadow: 0 4px 15px -3px rgba(79,70,229,.4);">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+                    إنشاء التقرير
+                </button>
+                <a href="{% url 'reports:custom' %}"
+                   class="inline-flex items-center gap-2 bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300 px-5 py-2.5 rounded-xl hover:bg-gray-200 dark:hover:bg-slate-600 transition text-sm font-semibold">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+                    إعادة تعيين
+                </a>
+            </div>
+        </div>
+        </form>
+    </div>
+
+    <!-- Results Area -->
+    {% if has_results %}
+    <div class="shimmer-bar mb-6 cust-anim cust-delay-2"
+         style="--sb-color: {% if report_type == 'financial' %}#3b82f6{% elif report_type == 'cases' %}#10b981{% elif report_type == 'sessions' %}#8b5cf6{% elif report_type == 'clients' %}#f59e0b{% else %}#ec4899{% endif %};"></div>
+
+    <!-- Report Type Label -->
+    <div class="flex items-center gap-3 mb-6 cust-anim cust-delay-2">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center
+             {% if report_type == 'financial' %}bg-blue-100 text-blue-600
+             {% elif report_type == 'cases' %}bg-emerald-100 text-emerald-600
+             {% elif report_type == 'sessions' %}bg-violet-100 text-violet-600
+             {% elif report_type == 'clients' %}bg-amber-100 text-amber-600
+             {% else %}bg-pink-100 text-pink-600{% endif %}">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/></svg>
+        </div>
+        <div>
+            <h2 class="text-xl font-extrabold text-gray-900 dark:text-white">
+                نتائج التقرير —
+                {% if report_type == 'financial' %}المالي
+                {% elif report_type == 'cases' %}القضايا
+                {% elif report_type == 'sessions' %}الجلسات
+                {% elif report_type == 'clients' %}العملاء
+                {% elif report_type == 'performance' %}أداء المحامين
+                {% else %}{{ report_type }}{% endif %}
+            </h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400">ملخص البيانات والرسوم البيانية</p>
+        </div>
+    </div>
+
+    <!-- Summary Cards Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-8 cust-anim cust-delay-3">
+        {% for key, val in report_summary.items %}
+        {% if val is not None and key != 'period' and key != 'by_type' and key != 'by_status' and key != 'top_by_cases' and key != 'by_result' and key != 'daily' and key != 'weekly' and key != 'monthly' and key != 'use_invoice_accrual' and key != 'lawyers' %}
+        <div class="result-card bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-5">
+            <p class="text-xs font-semibold text-gray-400 mb-1.5 uppercase tracking-wide">
+                {% if key == 'revenue_payments' %}الإيرادات (مدفوعات)
+                {% elif key == 'revenue_invoices' %}الإيرادات (فواتير)
+                {% elif key == 'expenses' %}المصروفات
+                {% elif key == 'profit' %}صافي الربح
+                {% elif key == 'total' %}الإجمالي
+                {% elif key == 'active' %}نشط
+                {% elif key == 'closed' %}مغلق
+                {% elif key == 'closed_won' %}ربح
+                {% elif key == 'closed_lost' %}خسارة
+                {% elif key == 'closed_settled' %}تسوية
+                {% elif key == 'win_rate_percent' %}نسبة النجاح
+                {% elif key == 'total_clients' %}إجمالي العملاء
+                {% elif key == 'total_balance' %}إجمالي الرصيد
+                {% elif key == 'total_sessions' %}إجمالي الجلسات
+                {% elif key == 'overdue' %}المتأخرة
+                {% else %}{{ key }}{% endif %}
+            </p>
+            <p class="text-2xl font-extrabold
+                {% if key == 'profit' or key == 'closed_won' or key == 'win_rate_percent' %}text-emerald-600
+                {% elif key == 'expenses' or key == 'closed_lost' or key == 'overdue' %}text-red-600
+                {% else %}text-gray-900{% endif %}">
+                {% if key == 'win_rate_percent' %}{{ val }}%
+                {% elif key == 'revenue_payments' or key == 'revenue_invoices' or key == 'expenses' or key == 'profit' or key == 'total_balance' or key == 'overdue' %}{{ val|floatformat:0 }} <span class="text-sm font-normal text-gray-400">د.ع</span>
+                {% else %}{{ val }}{% endif %}
+            </p>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+
+    {% if chart_data_json %}
+    <!-- Chart -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm p-6 cust-anim cust-delay-4">
+        <div class="flex items-center gap-3 mb-5">
+            <div class="w-2 h-8 rounded-full bg-gradient-to-b
+                {% if report_type == 'financial' %}from-blue-500 to-blue-600
+                {% elif report_type == 'cases' %}from-emerald-500 to-emerald-600
+                {% elif report_type == 'sessions' %}from-violet-500 to-violet-600
+                {% elif report_type == 'clients' %}from-amber-500 to-orange-500
+                {% else %}from-pink-500 to-rose-500{% endif %}"></div>
+            <h3 class="text-lg font-bold text-gray-800 dark:text-white">رسم بياني</h3>
+        </div>
+        <div class="relative" style="height: 380px;">
+            <canvas id="chart-custom-results"></canvas>
+        </div>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <!-- Empty State -->
+    {% if not has_results %}
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border-2 border-dashed border-gray-200 dark:border-slate-600 p-16 text-center cust-anim cust-delay-2">
+        <div class="w-20 h-20 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-gray-100 to-gray-50 dark:from-slate-700 dark:to-slate-600 flex items-center justify-center">
+            <svg class="w-10 h-10 text-gray-300 dark:text-slate-500" fill="none" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
+            </svg>
+        </div>
+        <h3 class="text-xl font-bold text-gray-500 dark:text-gray-400 mb-2">لم يتم إنشاء تقرير بعد</h3>
+        <p class="text-sm text-gray-400 dark:text-gray-500 max-w-md mx-auto">اختر نوع التقرير من الأعلى وحدد الفترة الزمنية المطلوبة ثم اضغط على <strong class="text-gray-600 dark:text-gray-300">"إنشاء التقرير"</strong></p>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if chart_data_json %}
+<script>
+  const chartData = {{ chart_data_json|safe }};
+
+  Chart.defaults.font.family = 'Tajawal, system-ui, sans-serif';
+
+  if (document.getElementById('chart-custom-results') && chartData) {
+    const chartType = chartData.chart_type || 'bar';
+    const colors = [
+      'rgba(99, 102, 241, 0.8)',
+      'rgba(16, 185, 129, 0.8)',
+      'rgba(245, 158, 11, 0.8)',
+      'rgba(139, 92, 246, 0.8)',
+      'rgba(236, 72, 153, 0.8)',
+      'rgba(20, 184, 166, 0.8)',
+      'rgba(249, 115, 22, 0.8)',
+      'rgba(239, 68, 68, 0.8)',
+      'rgba(107, 114, 128, 0.8)',
+      'rgba(59, 130, 246, 0.8)',
+    ];
+    const config = {
+      type: chartType,
+      data: {
+        labels: chartData.labels || [],
+        datasets: chartData.datasets || [{
+          label: chartData.dataset_label || 'البيانات',
+          data: chartData.data || [],
+          backgroundColor: colors,
+          borderRadius: chartType === 'bar' ? 10 : 0,
+          borderSkipped: false,
+          borderWidth: (chartType === 'pie' || chartType === 'doughnut') ? 0 : undefined,
+          borderColor: chartType === 'line' ? 'rgb(99, 102, 241)' : undefined,
+          fill: chartType === 'line',
+          tension: chartType === 'line' ? 0.4 : undefined,
+          pointBackgroundColor: chartType === 'line' ? '#6366f1' : undefined,
+          pointBorderColor: chartType === 'line' ? '#fff' : undefined,
+          pointBorderWidth: chartType === 'line' ? 2 : undefined,
+          pointRadius: chartType === 'line' ? 5 : undefined,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            rtl: true,
+            labels: { padding: 20, usePointStyle: true, pointStyle: 'circle' },
+            display: (chartType === 'pie' || chartType === 'doughnut' || (chartData.datasets && chartData.datasets.length > 1))
+          }
+        },
+        scales: (chartType === 'pie' || chartType === 'doughnut') ? {} : {
+          y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,.04)' } },
+          x: { grid: { display: false } }
+        }
+      }
+    };
+
+    if (chartType === 'line') {
+      config.data.datasets[0].backgroundColor = 'rgba(99, 102, 241, 0.08)';
+    }
+
+    if (chartType === 'doughnut') {
+      config.options.cutout = '65%';
+    }
+
+    new Chart(document.getElementById('chart-custom-results'), config);
+  }
+</script>
+{% endif %}
+{% endblock %}

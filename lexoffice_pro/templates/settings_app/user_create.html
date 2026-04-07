@@ -1,0 +1,525 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}إنشاء مستخدم جديد — {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes scaleIn { from { opacity: 0; transform: scale(.93); } to { opacity: 1; transform: scale(1); } }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes pulseGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(59,130,246,.2); } 50% { box-shadow: 0 0 0 8px rgba(59,130,246,0); } }
+    .anim-in { animation: fadeSlideUp .5s cubic-bezier(.25,.46,.45,.94) both; }
+    .anim-d1 { animation-delay: .08s; } .anim-d2 { animation-delay: .16s; }
+    .anim-d3 { animation-delay: .24s; } .anim-d4 { animation-delay: .32s; }
+    .anim-d5 { animation-delay: .40s; }
+
+    .section-card { transition: all .35s cubic-bezier(.4,0,.2,1); position: relative; overflow: visible; }
+    .section-card::before { content:''; position: absolute; top: 0; left: 0; right: 0; height: 4px; opacity: 0; transition: opacity .35s; border-radius: 0 0 6px 6px; }
+    .section-card:hover { transform: translateY(-2px); box-shadow: 0 16px 40px -12px rgba(0,0,0,.1); }
+    .section-card:hover::before { opacity: 1; }
+    .section-card.s-blue::before { background: linear-gradient(90deg, #3b82f6, #6366f1); }
+    .section-card.s-emerald::before { background: linear-gradient(90deg, #10b981, #14b8a6); }
+    .section-card.s-amber::before { background: linear-gradient(90deg, #f59e0b, #f97316); }
+    .section-card.s-purple::before { background: linear-gradient(90deg, #8b5cf6, #a855f7); }
+
+    .form-input {
+        width: 100%; padding: .75rem 1rem; border-radius: .875rem;
+        border: 2px solid #e2e8f0; background: #fff; font-size: .875rem;
+        transition: all .3s cubic-bezier(.4,0,.2,1);
+        color: #1e293b;
+    }
+    .dark .form-input { background: #0f172a; border-color: #334155; color: #e2e8f0; }
+    .form-input:hover { border-color: #cbd5e1; }
+    .dark .form-input:hover { border-color: #475569; }
+    .form-input:focus {
+        outline: none; border-color: #3b82f6;
+        box-shadow: 0 0 0 4px rgba(59,130,246,.1), 0 1px 3px rgba(0,0,0,.05);
+    }
+    .dark .form-input:focus { border-color: #60a5fa; box-shadow: 0 0 0 4px rgba(96,165,250,.1); }
+    .form-input.has-error { border-color: #ef4444; }
+    .form-input.has-error:focus { box-shadow: 0 0 0 4px rgba(239,68,68,.1); }
+    .form-input::placeholder { color: #94a3b8; font-size: .82rem; }
+    .dark .form-input::placeholder { color: #475569; }
+
+    .form-label {
+        display: flex; align-items: center; gap: .35rem;
+        font-weight: 600; font-size: .8rem; margin-bottom: .5rem;
+        color: #475569; transition: color .2s;
+    }
+    .dark .form-label { color: #94a3b8; }
+
+    .form-group { position: relative; }
+    .form-group:focus-within .form-label { color: #3b82f6; }
+    .dark .form-group:focus-within .form-label { color: #60a5fa; }
+
+    .input-icon-wrap { position: relative; }
+    .input-icon {
+        position: absolute; right: .85rem; top: 50%; transform: translateY(-50%);
+        color: #94a3b8; pointer-events: none; transition: color .2s;
+    }
+    .form-group:focus-within .input-icon { color: #3b82f6; }
+    .dark .form-group:focus-within .input-icon { color: #60a5fa; }
+    .input-icon-wrap .form-input { padding-right: 2.75rem; }
+
+    .step-num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 2.25rem; height: 2.25rem; border-radius: 50%; font-weight: 800; font-size: .85rem;
+        flex-shrink: 0; position: relative;
+    }
+    .step-num::after {
+        content: ''; position: absolute; inset: -3px; border-radius: 50%;
+        border: 2px dashed currentColor; opacity: .2;
+    }
+
+    .toggle-card {
+        cursor: pointer; transition: all .3s cubic-bezier(.4,0,.2,1);
+        position: relative; overflow: hidden;
+    }
+    .toggle-card::before {
+        content: ''; position: absolute; inset: 0; opacity: 0;
+        background: linear-gradient(135deg, rgba(59,130,246,.04), rgba(139,92,246,.04));
+        transition: opacity .3s;
+    }
+    .toggle-card:hover::before { opacity: 1; }
+    .toggle-card:has(input:checked) {
+        border-color: #3b82f6; background: linear-gradient(135deg, #eff6ff, #eef2ff);
+    }
+    .dark .toggle-card:has(input:checked) {
+        border-color: #60a5fa; background: linear-gradient(135deg, rgba(59,130,246,.1), rgba(99,102,241,.1));
+    }
+    .toggle-card:has(input:checked)::after {
+        content: ''; position: absolute; top: .75rem; left: .75rem;
+        width: .5rem; height: .5rem; border-radius: 50%;
+        background: #3b82f6; animation: pulseGlow 2s infinite;
+    }
+    .dark .toggle-card:has(input:checked)::after { background: #60a5fa; }
+
+    .pass-bar { height: 5px; border-radius: 999px; overflow: hidden; transition: all .3s; }
+    .pass-fill { height: 100%; border-radius: 999px; transition: width .4s ease, background .4s; }
+
+    .preview-avatar { animation: float 4s ease-in-out infinite; }
+    .preview-card {
+        position: relative; overflow: hidden;
+        background: linear-gradient(135deg, #eff6ff, #eef2ff, #faf5ff);
+    }
+    .dark .preview-card {
+        background: linear-gradient(135deg, rgba(59,130,246,.06), rgba(99,102,241,.06), rgba(139,92,246,.06));
+    }
+    .preview-card::before {
+        content: ''; position: absolute; top: -50%; right: -50%;
+        width: 100%; height: 100%; border-radius: 50%;
+        background: radial-gradient(circle, rgba(59,130,246,.06), transparent 60%);
+        pointer-events: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8" x-data="userCreateApp()">
+
+    <!-- Header -->
+    <div class="mb-8 anim-in">
+        <a href="{% url 'settings_app:users' %}"
+           class="inline-flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 mb-4 transition-all group">
+            <svg class="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            العودة لإدارة المستخدمين
+        </a>
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-blue-500/30 relative">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                <div class="absolute -top-1 -right-1 w-4 h-4 bg-emerald-400 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center">
+                    <svg class="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                </div>
+            </div>
+            <div>
+                <h1 class="text-2xl font-extrabold text-slate-800 dark:text-white">إنشاء مستخدم جديد</h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">أضف مستخدم جديد للنظام وحدد صلاحياته ودوره</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form -->
+    <form method="post" autocomplete="off">
+        {% csrf_token %}
+
+        <!-- ═══ Section 1: Basic Info ═══ -->
+        <div class="section-card s-blue bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-6 lg:p-7 mb-6 anim-in anim-d1">
+            <div class="flex items-center gap-3 mb-6">
+                <span class="step-num bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/40 dark:to-indigo-900/40 text-blue-600 dark:text-blue-400 shadow-sm shadow-blue-500/10">1</span>
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800 dark:text-white">البيانات الأساسية</h2>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">المعلومات الشخصية للمستخدم الجديد</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- First Name -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/></svg>
+                        الاسم الأول <span class="text-red-500 text-xs">*</span>
+                    </label>
+                    <div class="input-icon-wrap">
+                        <svg class="input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+                        <input type="text" name="first_name" value="{{ form.first_name.value|default:'' }}"
+                               placeholder="أدخل الاسم الأول" required @input="$el.dispatchEvent(new Event('change'))"
+                               class="form-input {% if form.first_name.errors %}has-error{% endif %}">
+                    </div>
+                    {% for e in form.first_name.errors %}<p class="text-red-500 text-xs mt-1.5 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>{{ e }}</p>{% endfor %}
+                </div>
+
+                <!-- Last Name -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/></svg>
+                        الاسم الأخير <span class="text-red-500 text-xs">*</span>
+                    </label>
+                    <div class="input-icon-wrap">
+                        <svg class="input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+                        <input type="text" name="last_name" value="{{ form.last_name.value|default:'' }}"
+                               placeholder="أدخل الاسم الأخير" required @input="$el.dispatchEvent(new Event('change'))"
+                               class="form-input {% if form.last_name.errors %}has-error{% endif %}">
+                    </div>
+                    {% for e in form.last_name.errors %}<p class="text-red-500 text-xs mt-1.5 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>{{ e }}</p>{% endfor %}
+                </div>
+
+                <!-- Username -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        اسم المستخدم <span class="text-red-500 text-xs">*</span>
+                    </label>
+                    <div class="input-icon-wrap">
+                        <svg class="input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/></svg>
+                        <input type="text" name="username" value="{{ form.username.value|default:'' }}"
+                               placeholder="اسم المستخدم لتسجيل الدخول" required autocomplete="new-username" dir="ltr"
+                               class="form-input {% if form.username.errors %}has-error{% endif %}" style="text-align: right;">
+                    </div>
+                    {% for e in form.username.errors %}<p class="text-red-500 text-xs mt-1.5 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>{{ e }}</p>{% endfor %}
+                </div>
+
+                <!-- Email -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
+                        البريد الإلكتروني
+                    </label>
+                    <div class="input-icon-wrap">
+                        <svg class="input-icon w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75"/></svg>
+                        <input type="email" name="email" value="{{ form.email.value|default:'' }}"
+                               placeholder="example@email.com" autocomplete="new-email" dir="ltr"
+                               class="form-input" style="text-align: right;">
+                    </div>
+                    {% for e in form.email.errors %}<p class="text-red-500 text-xs mt-1.5 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>{{ e }}</p>{% endfor %}
+                </div>
+
+                <!-- Phone -->
+                <div class="form-group md:col-span-2">
+                    {% include 'includes/phone_input.html' with field_name="phone" field_id="id_user_phone" field_label="رقم الهاتف / واتساب" field_value=form.phone.value field_errors=form.phone.errors is_whatsapp=True %}
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-1.5 flex items-center gap-1.5">
+                        <svg class="w-3 h-3 text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+                        سيتم إرسال إشعار عبر الواتساب عند تسجيل الدخول
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Section 2: Role & Specialization ═══ -->
+        <div class="section-card s-emerald bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-6 lg:p-7 mb-6 anim-in anim-d2">
+            <div class="flex items-center gap-3 mb-6">
+                <span class="step-num bg-gradient-to-br from-emerald-100 to-teal-100 dark:from-emerald-900/40 dark:to-teal-900/40 text-emerald-600 dark:text-emerald-400 shadow-sm shadow-emerald-500/10">2</span>
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800 dark:text-white">الدور والتخصص</h2>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">حدد دور المستخدم وتخصصه في المكتب</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Role -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.746 3.746 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.746 3.746 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z"/></svg>
+                        الدور الوظيفي <span class="text-red-500 text-xs">*</span>
+                    </label>
+                    <select name="role" x-model="role" class="form-input cursor-pointer">
+                        <option value="admin" {% if form.role.value == 'admin' %}selected{% endif %}>مدير النظام</option>
+                        <option value="lawyer" {% if form.role.value == 'lawyer' %}selected{% endif %}>محامي</option>
+                        <option value="assistant" {% if form.role.value == 'assistant' or not form.role.value %}selected{% endif %}>مساعد قانوني</option>
+                        <option value="accountant" {% if form.role.value == 'accountant' %}selected{% endif %}>محاسب</option>
+                        <option value="receptionist" {% if form.role.value == 'receptionist' %}selected{% endif %}>موظف استقبال</option>
+                    </select>
+                    {% for e in form.role.errors %}<p class="text-red-500 text-xs mt-1.5">{{ e }}</p>{% endfor %}
+                </div>
+
+                <!-- Specialization -->
+                <div class="form-group" x-show="role === 'lawyer'" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-violet-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342"/></svg>
+                        التخصص
+                    </label>
+                    <input type="text" name="specialization" value="{{ form.specialization.value|default:'' }}"
+                           placeholder="مثال: القانون الجنائي" class="form-input">
+                </div>
+
+                <!-- Bar Number -->
+                <div class="form-group" x-show="role === 'lawyer'" x-transition:enter="transition ease-out duration-300 delay-100" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-violet-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z"/></svg>
+                        رقم النقابة
+                    </label>
+                    <input type="text" name="bar_number" value="{{ form.bar_number.value|default:'' }}"
+                           placeholder="رقم العضوية في النقابة" class="form-input">
+                </div>
+            </div>
+
+            <!-- Role Info Card -->
+            <div class="mt-5 p-4 rounded-xl border transition-all duration-300"
+                 x-show="role" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+                 :class="{
+                    'bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-900/10 dark:to-rose-900/10 border-red-200/60 dark:border-red-800/40': role === 'admin',
+                    'bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/10 dark:to-indigo-900/10 border-blue-200/60 dark:border-blue-800/40': role === 'lawyer',
+                    'bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/10 dark:to-teal-900/10 border-emerald-200/60 dark:border-emerald-800/40': role === 'assistant',
+                    'bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/10 dark:to-orange-900/10 border-amber-200/60 dark:border-amber-800/40': role === 'accountant',
+                    'bg-gradient-to-br from-purple-50 to-fuchsia-50 dark:from-purple-900/10 dark:to-fuchsia-900/10 border-purple-200/60 dark:border-purple-800/40': role === 'receptionist'
+                 }">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm"
+                         :class="{
+                            'bg-gradient-to-br from-red-200 to-rose-200 dark:from-red-900/50 dark:to-rose-900/50': role === 'admin',
+                            'bg-gradient-to-br from-blue-200 to-indigo-200 dark:from-blue-900/50 dark:to-indigo-900/50': role === 'lawyer',
+                            'bg-gradient-to-br from-emerald-200 to-teal-200 dark:from-emerald-900/50 dark:to-teal-900/50': role === 'assistant',
+                            'bg-gradient-to-br from-amber-200 to-orange-200 dark:from-amber-900/50 dark:to-orange-900/50': role === 'accountant',
+                            'bg-gradient-to-br from-purple-200 to-fuchsia-200 dark:from-purple-900/50 dark:to-fuchsia-900/50': role === 'receptionist'
+                         }">
+                        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                             :class="{
+                                'text-red-600': role === 'admin',
+                                'text-blue-600': role === 'lawyer',
+                                'text-emerald-600': role === 'assistant',
+                                'text-amber-600': role === 'accountant',
+                                'text-purple-600': role === 'receptionist'
+                             }">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-slate-700 dark:text-slate-200" x-text="roleDescriptions[role]?.title || ''"></p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed" x-text="roleDescriptions[role]?.desc || ''"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Section 3: Password ═══ -->
+        <div class="section-card s-amber bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-6 lg:p-7 mb-6 anim-in anim-d3">
+            <div class="flex items-center gap-3 mb-6">
+                <span class="step-num bg-gradient-to-br from-amber-100 to-orange-100 dark:from-amber-900/40 dark:to-orange-900/40 text-amber-600 dark:text-amber-400 shadow-sm shadow-amber-500/10">3</span>
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800 dark:text-white">كلمة المرور</h2>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">اختر كلمة مرور آمنة للمستخدم</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Password1 -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                        كلمة المرور <span class="text-red-500 text-xs">*</span>
+                    </label>
+                    <div class="relative">
+                        <input :type="showPass ? 'text' : 'password'" name="password1"
+                               placeholder="أدخل كلمة مرور قوية" autocomplete="new-password"
+                               x-model="password"
+                               class="form-input {% if form.password1.errors %}has-error{% endif %}">
+                        <button type="button" @click="showPass = !showPass"
+                                class="absolute left-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-all">
+                            <svg x-show="!showPass" class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            <svg x-show="showPass" x-cloak class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                        </button>
+                    </div>
+                    {% for e in form.password1.errors %}<p class="text-red-500 text-xs mt-1.5 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>{{ e }}</p>{% endfor %}
+
+                    <!-- Password Strength Indicator -->
+                    <div class="mt-3 space-y-2" x-show="password.length > 0" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0">
+                        <div class="flex gap-1.5">
+                            <div class="flex-1 h-1.5 rounded-full transition-all duration-500"
+                                 :class="passStrength >= 20 ? (passStrength < 40 ? 'bg-red-400' : passStrength < 70 ? 'bg-amber-400' : 'bg-emerald-400') : 'bg-slate-200 dark:bg-slate-600'"></div>
+                            <div class="flex-1 h-1.5 rounded-full transition-all duration-500"
+                                 :class="passStrength >= 40 ? (passStrength < 70 ? 'bg-amber-400' : 'bg-emerald-400') : 'bg-slate-200 dark:bg-slate-600'"></div>
+                            <div class="flex-1 h-1.5 rounded-full transition-all duration-500"
+                                 :class="passStrength >= 70 ? 'bg-emerald-400' : 'bg-slate-200 dark:bg-slate-600'"></div>
+                            <div class="flex-1 h-1.5 rounded-full transition-all duration-500"
+                                 :class="passStrength >= 90 ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-600'"></div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                                  :class="{
+                                      'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400': passStrength < 40,
+                                      'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400': passStrength >= 40 && passStrength < 70,
+                                      'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400': passStrength >= 70
+                                  }"
+                                  x-text="passStrength < 40 ? 'ضعيفة' : passStrength < 70 ? 'متوسطة' : 'قوية'"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Password2 -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+                        تأكيد كلمة المرور <span class="text-red-500 text-xs">*</span>
+                    </label>
+                    <input :type="showPass ? 'text' : 'password'" name="password2"
+                           placeholder="أعد كتابة كلمة المرور" autocomplete="new-password"
+                           class="form-input {% if form.password2.errors %}has-error{% endif %}">
+                    {% for e in form.password2.errors %}<p class="text-red-500 text-xs mt-1.5 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>{{ e }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <!-- Password Tips -->
+            <div class="mt-4 p-3 rounded-xl bg-amber-50/60 dark:bg-amber-900/10 border border-amber-200/40 dark:border-amber-800/30">
+                <div class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/></svg>
+                    <p class="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed">استخدم 8 أحرف على الأقل مع مزيج من الأحرف الكبيرة والصغيرة والأرقام والرموز</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Section 4: Permissions ═══ -->
+        <div class="section-card s-purple bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700 p-6 lg:p-7 mb-6 anim-in anim-d4">
+            <div class="flex items-center gap-3 mb-6">
+                <span class="step-num bg-gradient-to-br from-purple-100 to-violet-100 dark:from-purple-900/40 dark:to-violet-900/40 text-purple-600 dark:text-purple-400 shadow-sm shadow-purple-500/10">4</span>
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800 dark:text-white">الصلاحيات</h2>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">تحكم في صلاحيات وحالة المستخدم</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- is_staff -->
+                <label class="toggle-card flex items-center gap-4 p-5 rounded-xl border-2 border-slate-200 dark:border-slate-600">
+                    <input type="checkbox" name="is_staff" class="w-5 h-5 text-blue-600 rounded-lg border-2 border-slate-300 dark:border-slate-500 focus:ring-blue-500/25 transition"
+                           {% if form.is_staff.value %}checked{% endif %}>
+                    <div class="relative z-10">
+                        <p class="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                            <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197"/></svg>
+                            عضو فريق العمل
+                        </p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">يمكنه الوصول إلى لوحة الإدارة</p>
+                    </div>
+                </label>
+
+                <!-- is_active -->
+                <label class="toggle-card flex items-center gap-4 p-5 rounded-xl border-2 border-slate-200 dark:border-slate-600">
+                    <input type="checkbox" name="is_active" class="w-5 h-5 text-emerald-600 rounded-lg border-2 border-slate-300 dark:border-slate-500 focus:ring-emerald-500/25 transition"
+                           {% if form.is_active.value != False %}checked{% endif %}>
+                    <div class="relative z-10">
+                        <p class="text-sm font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            الحساب نشط
+                        </p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">يمكنه تسجيل الدخول واستخدام النظام</p>
+                    </div>
+                </label>
+            </div>
+        </div>
+
+        <!-- ═══ Summary Preview ═══ -->
+        <div class="preview-card rounded-2xl shadow-sm border border-blue-200/50 dark:border-slate-700 p-6 mb-6 anim-in anim-d5">
+            <h3 class="text-sm font-bold text-blue-700 dark:text-blue-400 mb-4 flex items-center gap-2">
+                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                معاينة المستخدم الجديد
+            </h3>
+            <div class="flex items-center gap-5">
+                <div class="preview-avatar w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-400 via-indigo-500 to-violet-500 flex items-center justify-center text-white text-xl font-extrabold shadow-lg shadow-blue-500/25"
+                     x-text="initials || '؟'"></div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-lg font-extrabold text-slate-800 dark:text-white truncate"
+                       x-text="fullName || 'اسم المستخدم'"></p>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full"
+                              :class="{
+                                  'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400': role === 'admin',
+                                  'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400': role === 'lawyer',
+                                  'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400': role === 'assistant',
+                                  'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400': role === 'accountant',
+                                  'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400': role === 'receptionist'
+                              }"
+                              x-text="roleDescriptions[role]?.title || 'الدور'"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ Actions ═══ -->
+        <div class="flex items-center justify-between gap-4 anim-in anim-d5">
+            <a href="{% url 'settings_app:users' %}"
+               class="px-6 py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-slate-300 dark:hover:border-slate-500 transition-all shadow-sm">
+                <span class="flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    إلغاء
+                </span>
+            </a>
+            <button type="submit"
+                    class="px-8 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-700 hover:via-indigo-700 hover:to-violet-700 shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 transition-all active:scale-[.97]">
+                <span class="flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                    إنشاء المستخدم
+                </span>
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function userCreateApp() {
+    return {
+        role: '{{ form.role.value|default:"assistant" }}',
+        password: '',
+        showPass: false,
+
+        roleDescriptions: {
+            admin:        { title: 'مدير النظام', desc: 'صلاحيات كاملة — إدارة المستخدمين والإعدادات والبيانات بدون قيود' },
+            lawyer:       { title: 'محامي',       desc: 'إدارة القضايا والجلسات والمستندات الخاصة به والعملاء المسندين إليه' },
+            assistant:    { title: 'مساعد قانوني', desc: 'مساعدة المحامين في إدارة القضايا والمواعيد وتنظيم الملفات' },
+            accountant:   { title: 'محاسب',       desc: 'إدارة الفواتير والمدفوعات والمصروفات وإعداد التقارير المالية' },
+            receptionist: { title: 'موظف استقبال', desc: 'إدارة المواعيد واستقبال العملاء وتنظيم الاتصالات' },
+        },
+
+        get fullName() {
+            const f = document.querySelector('[name=first_name]');
+            const l = document.querySelector('[name=last_name]');
+            if (!f || !l) return '';
+            return (f.value.trim() + ' ' + l.value.trim()).trim();
+        },
+
+        get initials() {
+            const f = document.querySelector('[name=first_name]');
+            const l = document.querySelector('[name=last_name]');
+            if (!f || !l) return '';
+            const fi = f.value.trim().charAt(0);
+            const li = l.value.trim().charAt(0);
+            return (fi + li) || '';
+        },
+
+        get passStrength() {
+            const p = this.password;
+            if (!p) return 0;
+            let s = 0;
+            if (p.length >= 8) s += 25;
+            if (p.length >= 12) s += 10;
+            if (/[A-Z]/.test(p)) s += 20;
+            if (/[a-z]/.test(p)) s += 15;
+            if (/[0-9]/.test(p)) s += 15;
+            if (/[^A-Za-z0-9]/.test(p)) s += 15;
+            return Math.min(s, 100);
+        }
+    };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,265 @@
+{% extends 'base.html' %}
+
+{% block title %}التقرير المالي - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-6">
+  <a href="{% url 'dashboard:index' %}" class="hover:text-primary-600 transition">الرئيسية</a>
+  <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+  <a href="{% url 'reports:index' %}" class="hover:text-primary-600 transition">التقارير</a>
+  <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+  <span class="text-gray-800 dark:text-white font-medium">التقرير المالي</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">التقرير المالي</h1>
+    <p class="text-gray-500 dark:text-gray-400 mt-1">نظرة شاملة على الإيرادات والمصروفات والأرباح</p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <!-- Date Range Picker -->
+    <form method="get" class="flex items-center gap-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-2">
+      <label class="text-sm text-gray-500 dark:text-gray-400">من</label>
+      <input type="date" name="date_from" value="{{ request.GET.date_from }}" class="border-0 text-sm focus:ring-0 bg-transparent dark:text-gray-200 p-0 w-32">
+      <label class="text-sm text-gray-500 dark:text-gray-400">إلى</label>
+      <input type="date" name="date_to" value="{{ request.GET.date_to }}" class="border-0 text-sm focus:ring-0 bg-transparent dark:text-gray-200 p-0 w-32">
+      <button type="submit" class="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700 transition">
+        تطبيق
+      </button>
+    </form>
+
+    <!-- Export Buttons -->
+    <div class="flex items-center gap-2">
+      <a href="{% url 'reports:financial_export_pdf' %}?{{ request.GET.urlencode }}" class="inline-flex items-center gap-2 bg-red-50 text-red-700 text-sm px-4 py-2 rounded-xl hover:bg-red-100 transition border border-red-200">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        تصدير PDF
+      </a>
+      <a href="{% url 'reports:financial_export_excel' %}?{{ request.GET.urlencode }}" class="inline-flex items-center gap-2 bg-green-50 text-green-700 text-sm px-4 py-2 rounded-xl hover:bg-green-100 transition border border-green-200">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        تصدير Excel
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+  <div class="bg-gradient-to-bl from-blue-500 to-blue-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-blue-100 text-sm">الإيرادات</p>
+        <p class="text-2xl font-bold mt-1">{{ report_summary.revenue_payments|default:"0" }} <span class="text-sm font-normal">د.ع</span></p>
+      </div>
+      <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-bl from-red-500 to-red-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-red-100 text-sm">المصروفات</p>
+        <p class="text-2xl font-bold mt-1">{{ report_summary.expenses|default:"0" }} <span class="text-sm font-normal">د.ع</span></p>
+      </div>
+      <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-bl from-emerald-500 to-emerald-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-emerald-100 text-sm">صافي الربح</p>
+        <p class="text-2xl font-bold mt-1">{{ report_summary.profit|default:"0" }} <span class="text-sm font-normal">د.ع</span></p>
+      </div>
+      <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-gradient-to-bl from-amber-500 to-amber-700 rounded-2xl p-5 text-white">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-amber-100 text-sm">الفواتير المتأخرة</p>
+        <p class="text-2xl font-bold mt-1">{{ report_summary.overdue|default:"0" }} <span class="text-sm font-normal">د.ع</span></p>
+      </div>
+      <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Section -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+  <!-- Revenue vs Expenses -->
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">الإيرادات مقابل المصروفات</h3>
+    <div class="relative" style="height: 300px;">
+      <canvas id="chart-revenue-expenses"></canvas>
+    </div>
+  </div>
+
+  <!-- Monthly Profit -->
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">الربح الشهري</h3>
+    <div class="relative" style="height: 300px;">
+      <canvas id="chart-profit"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Methods Chart -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6">
+    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">طرق الدفع</h3>
+    <div class="relative" style="height: 280px;">
+      <canvas id="chart-payment-methods"></canvas>
+    </div>
+  </div>
+
+  <!-- Monthly Breakdown Table -->
+  <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 p-6 lg:col-span-2">
+    <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">التفصيل الشهري</h3>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-200 dark:border-slate-700">
+            <th class="text-right py-3 px-4 font-semibold text-gray-600 dark:text-gray-300">الشهر</th>
+            <th class="text-right py-3 px-4 font-semibold text-gray-600 dark:text-gray-300">الإيرادات</th>
+            <th class="text-right py-3 px-4 font-semibold text-gray-600 dark:text-gray-300">المصروفات</th>
+            <th class="text-right py-3 px-4 font-semibold text-gray-600 dark:text-gray-300">صافي الربح</th>
+          </tr>
+        </thead>
+        <tbody id="monthly-table-body">
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const chartData = {{ chart_data_json|safe }};
+
+  Chart.defaults.font.family = 'Tajawal, system-ui, sans-serif';
+
+  // Revenue vs Expenses Bar Chart
+  if (document.getElementById('chart-revenue-expenses')) {
+    new Chart(document.getElementById('chart-revenue-expenses'), {
+      type: 'bar',
+      data: {
+        labels: chartData.labels || [],
+        datasets: [
+          {
+            label: 'الإيرادات',
+            data: chartData.revenue || [],
+            backgroundColor: 'rgba(59, 130, 246, 0.8)',
+            borderRadius: 8,
+            borderSkipped: false,
+          },
+          {
+            label: 'المصروفات',
+            data: chartData.expenses || [],
+            backgroundColor: 'rgba(239, 68, 68, 0.8)',
+            borderRadius: 8,
+            borderSkipped: false,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', rtl: true } },
+        scales: {
+          y: { beginAtZero: true, ticks: { callback: v => v.toLocaleString() + ' د.ع' } }
+        }
+      }
+    });
+  }
+
+  // Monthly Profit Line Chart
+  if (document.getElementById('chart-profit')) {
+    new Chart(document.getElementById('chart-profit'), {
+      type: 'line',
+      data: {
+        labels: chartData.labels || [],
+        datasets: [{
+          label: 'صافي الربح',
+          data: chartData.profit || [],
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16, 185, 129, 0.1)',
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#10b981',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          pointRadius: 5,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', rtl: true } },
+        scales: {
+          y: { ticks: { callback: v => v.toLocaleString() + ' د.ع' } }
+        }
+      }
+    });
+  }
+
+  // Payment Methods Pie Chart
+  if (document.getElementById('chart-payment-methods')) {
+    new Chart(document.getElementById('chart-payment-methods'), {
+      type: 'pie',
+      data: {
+        labels: chartData.payment_labels || [],
+        datasets: [{
+          data: chartData.payment_data || [],
+          backgroundColor: [
+            'rgba(59, 130, 246, 0.8)',
+            'rgba(16, 185, 129, 0.8)',
+            'rgba(245, 158, 11, 0.8)',
+            'rgba(139, 92, 246, 0.8)',
+            'rgba(236, 72, 153, 0.8)',
+          ],
+          borderWidth: 0,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', rtl: true } }
+      }
+    });
+  }
+
+  // Populate monthly breakdown table
+  if (chartData.labels && chartData.revenue && chartData.expenses && chartData.profit) {
+    const tbody = document.getElementById('monthly-table-body');
+    if (tbody) {
+      chartData.labels.forEach((label, i) => {
+        const rev = (chartData.revenue[i] || 0);
+        const exp = (chartData.expenses[i] || 0);
+        const prof = (chartData.profit[i] || 0);
+        const profitClass = prof >= 0 ? 'text-emerald-600' : 'text-red-600';
+        tbody.innerHTML += `
+          <tr class="border-b border-gray-100 hover:bg-gray-50 transition">
+            <td class="py-3 px-4 font-medium text-gray-800">${label}</td>
+            <td class="py-3 px-4 text-blue-600">${rev.toLocaleString()} د.ع</td>
+            <td class="py-3 px-4 text-red-600">${exp.toLocaleString()} د.ع</td>
+            <td class="py-3 px-4 ${profitClass} font-semibold">${prof.toLocaleString()} د.ع</td>
+          </tr>
+        `;
+      });
+    }
+  }
+</script>
+{% endblock %}

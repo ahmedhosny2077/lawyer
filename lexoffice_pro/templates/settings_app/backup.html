@@ -1,0 +1,1304 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}النسخ الاحتياطي والأمان - {{ office_name|default:"LexOffice Pro" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .tab-btn.active { border-color: #6366f1; color: #4f46e5; background: #eef2ff; }
+  .stat-ring { width: 60px; height: 60px; }
+  .stat-ring circle { fill: none; stroke-width: 6; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+  .pulse-dot { animation: pulse-dot 2s infinite; }
+  @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .backup-row { transition: all 0.2s; }
+  .backup-row:hover { transform: translateX(-4px); }
+  @keyframes spin-slow { to { transform: rotate(360deg); } }
+  .spin-slow { animation: spin-slow 1s linear infinite; }
+  .progress-bar { transition: width 0.6s ease; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="backupManager()" class="max-w-7xl mx-auto">
+
+  <!-- Page Header -->
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+        <svg class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125v-3.75"/></svg>
+      </div>
+      <div>
+        <h1 class="text-2xl font-extrabold text-slate-900">النسخ الاحتياطي وأمان قاعدة البيانات</h1>
+        <p class="text-sm text-slate-500 mt-1">إدارة شاملة للنسخ الاحتياطي، الأمان، الأداء والمراقبة لقاعدة بيانات PostgreSQL</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <button @click="refreshHealth()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50 transition-all shadow-sm">
+        <svg class="w-4 h-4" :class="refreshing && 'spin-slow'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+        تحديث
+      </button>
+      <a href="{% url 'settings_app:general' %}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50 transition-all shadow-sm">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+        العودة
+      </a>
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="mb-6 space-y-2">
+    {% for message in messages %}
+    <div class="flex items-center gap-2 p-3 rounded-xl text-sm {% if message.tags == 'success' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif message.tags == 'error' %}bg-red-50 text-red-700 border border-red-200{% else %}bg-blue-50 text-blue-700 border border-blue-200{% endif %}">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      {{ message }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Navigation Tabs -->
+  <div class="flex flex-wrap gap-2 mb-8 bg-white rounded-2xl shadow-sm border border-slate-200/60 p-2">
+    <button @click="activeTab = 'overview'" :class="activeTab === 'overview' && 'active'" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+      نظرة عامة
+    </button>
+    <button @click="activeTab = 'backups'" :class="activeTab === 'backups' && 'active'" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z"/></svg>
+      النسخ الاحتياطي
+    </button>
+    <button @click="activeTab = 'security'" :class="activeTab === 'security' && 'active'" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+      الأمان
+    </button>
+    <button @click="activeTab = 'performance'" :class="activeTab === 'performance' && 'active'" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+      الأداء
+    </button>
+    <button @click="activeTab = 'monitoring'" :class="activeTab === 'monitoring' && 'active'" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z"/></svg>
+      المراقبة
+    </button>
+    <button @click="activeTab = 'settings'" :class="activeTab === 'settings' && 'active'" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 border-2 border-transparent transition-all hover:bg-slate-50">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      الإعدادات
+    </button>
+  </div>
+
+  <!-- ========================== TAB 1: OVERVIEW ========================== -->
+  <div x-show="activeTab === 'overview'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+
+    <!-- Hero Stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <!-- DB Size -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center shadow-sm">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">حجم قاعدة البيانات</p>
+            <p class="text-xl font-extrabold text-slate-900">{{ pg_stats.db_size|default:"—" }}</p>
+          </div>
+        </div>
+      </div>
+      <!-- Backups Count -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-sm">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">عدد النسخ الاحتياطية</p>
+            <p class="text-xl font-extrabold text-slate-900">{{ backup_count }}</p>
+          </div>
+        </div>
+      </div>
+      <!-- Total Backup Size -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-sm">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.121a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">حجم النسخ الإجمالي</p>
+            <p class="text-xl font-extrabold text-slate-900">{{ total_backup_size }}</p>
+          </div>
+        </div>
+      </div>
+      <!-- Last Backup -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-400 to-purple-600 flex items-center justify-center shadow-sm">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">آخر نسخة احتياطية</p>
+            <p class="text-xl font-extrabold text-slate-900">{% if office.last_backup_at %}{{ office.last_backup_at|date:"Y/m/d H:i" }}{% else %}لا يوجد{% endif %}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions + DB Info -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <!-- Create Backup Card -->
+      <div class="lg:col-span-1 bg-gradient-to-br from-indigo-600 to-purple-700 rounded-2xl shadow-lg overflow-hidden">
+        <div class="p-6">
+          <div class="w-14 h-14 rounded-xl bg-white/10 flex items-center justify-center backdrop-blur-sm mb-4">
+            <svg class="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-1">نسخة احتياطية جديدة</h3>
+          <p class="text-white/60 text-sm mb-5">إنشاء نسخة احتياطية كاملة (قاعدة البيانات + ملفات الميديا)</p>
+
+          <div class="space-y-3 mb-4">
+            <label class="flex items-center gap-3 text-white/80 text-sm cursor-pointer">
+              <input type="radio" x-model="backupFormat" value="sql" class="text-indigo-300 focus:ring-indigo-400">
+              <span>SQL (نص عادي) — سهل القراءة والتعديل</span>
+            </label>
+            <label class="flex items-center gap-3 text-white/80 text-sm cursor-pointer">
+              <input type="radio" x-model="backupFormat" value="custom" class="text-indigo-300 focus:ring-indigo-400">
+              <span>Custom (pg_dump) — أصغر حجماً واستعادة أسرع</span>
+            </label>
+          </div>
+
+          <div class="mb-5 p-3 bg-white/10 rounded-xl backdrop-blur-sm">
+            <label class="flex items-center gap-3 text-white text-sm cursor-pointer">
+              <input type="checkbox" x-model="includeMedia" class="rounded text-indigo-300 focus:ring-indigo-400 bg-white/20 border-white/30">
+              <div>
+                <span class="font-semibold">تضمين ملفات الميديا</span>
+                <p class="text-white/60 text-xs mt-0.5">ملفات PDF، مستندات القضايا، الصور، واللوجو</p>
+              </div>
+            </label>
+          </div>
+
+          <form method="post" action="{% url 'settings_app:backup_create' %}" @submit="creating = true">
+            {% csrf_token %}
+            <input type="hidden" name="format" :value="backupFormat">
+            <input type="hidden" name="include_media" :value="includeMedia ? 'on' : 'off'">
+            <button type="submit" :disabled="creating" class="w-full flex items-center justify-center gap-2 px-6 py-3 bg-white text-indigo-700 text-sm font-bold rounded-xl hover:bg-white/90 transition-colors shadow-lg disabled:opacity-50">
+              <svg x-show="!creating" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+              <svg x-show="creating" class="w-5 h-5 spin-slow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+              <span x-text="creating ? 'جاري الإنشاء...' : 'إنشاء نسخة كاملة الآن'"></span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Database Info -->
+      <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+          <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+          معلومات قاعدة البيانات
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+            <div class="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z"/></svg>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500">المحرك</p>
+              <p class="text-sm font-bold text-slate-900" dir="ltr">{{ pg_stats.version|default:"PostgreSQL" }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+            <div class="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375"/></svg>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500">اسم قاعدة البيانات</p>
+              <p class="text-sm font-bold text-slate-900" dir="ltr">{{ pg_stats.db_name|default:"—" }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+            <div class="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m0 0v.008h-.008v-.008zm0 0h.008v.008h-.008v-.008zm0 0c0 .621-.504 1.125-1.125 1.125"/></svg>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500">عدد الجداول</p>
+              <p class="text-sm font-bold text-slate-900">{{ pg_stats.tables_count|default:"—" }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+            <div class="w-9 h-9 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-violet-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/></svg>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500">الاتصالات النشطة</p>
+              <p class="text-sm font-bold text-slate-900">{{ pg_stats.active_connections|default:"—" }} / {{ pg_stats.max_connections|default:"—" }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+            <div class="w-9 h-9 rounded-lg bg-rose-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500">النسخ التلقائي</p>
+              <p class="text-sm font-bold {% if office.auto_backup_enabled %}text-emerald-600{% else %}text-slate-400{% endif %}">{% if office.auto_backup_enabled %}مفعّل (كل {{ office.backup_interval_hours }} ساعة){% else %}معطّل{% endif %}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+            <div class="w-9 h-9 rounded-lg bg-cyan-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500">تشفير كلمات المرور</p>
+              <p class="text-sm font-bold text-slate-900" dir="ltr">{{ pg_stats.password_encryption|default:"—" }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 p-3 bg-violet-50 rounded-xl sm:col-span-2">
+            <div class="w-9 h-9 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0">
+              <svg class="w-4 h-4 text-violet-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500">ملفات الميديا (PDF، مستندات، صور)</p>
+              <p class="text-sm font-bold text-violet-700">{{ media_files_count }} ملف — {{ media_size }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================== TAB 2: BACKUPS ========================== -->
+  <div x-show="activeTab === 'backups'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+
+    <!-- Upload & Restore Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+
+      <!-- Upload Backup Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 overflow-hidden">
+        <div class="h-1.5 bg-gradient-to-l from-emerald-400 to-teal-500"></div>
+        <div class="p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-sm">
+              <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">رفع نسخة احتياطية</h3>
+              <p class="text-xs text-slate-500 mt-0.5">رفع ملف نسخة احتياطية خارجية لاستعادتها لاحقاً</p>
+            </div>
+          </div>
+          <form method="post" action="{% url 'settings_app:backup_upload' %}" enctype="multipart/form-data" x-data="{ fileName: '' }">
+            {% csrf_token %}
+            <div class="border-2 border-dashed border-slate-200 rounded-xl p-5 text-center hover:border-emerald-300 transition-colors bg-slate-50/50 mb-4">
+              <input type="file" name="backup_file" id="backup_upload_input" class="hidden"
+                     accept=".sql,.sql.gz,.dump,.dump.gz,.json,.json.gz"
+                     @change="fileName = $el.files[0]?.name || ''">
+              <label for="backup_upload_input" class="cursor-pointer">
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center mx-auto mb-3">
+                  <svg class="w-6 h-6 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
+                </div>
+                <template x-if="!fileName">
+                  <div>
+                    <p class="text-sm font-semibold text-slate-700">اضغط لاختيار ملف</p>
+                    <p class="text-xs text-slate-400 mt-1">ZIP, SQL, Dump, JSON (مضغوط أو غير مضغوط)</p>
+                  </div>
+                </template>
+                <template x-if="fileName">
+                  <div>
+                    <p class="text-sm font-bold text-emerald-700" x-text="fileName" dir="ltr"></p>
+                    <p class="text-xs text-emerald-500 mt-1">اضغط لتغيير الملف</p>
+                  </div>
+                </template>
+              </label>
+            </div>
+            <button type="submit" :disabled="!fileName" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-l from-emerald-500 to-teal-600 text-white text-sm font-bold rounded-xl hover:from-emerald-600 hover:to-teal-700 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+              رفع النسخة
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Restore Info Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 overflow-hidden">
+        <div class="h-1.5 bg-gradient-to-l from-amber-400 to-orange-500"></div>
+        <div class="p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-sm">
+              <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">استعادة نسخة احتياطية</h3>
+              <p class="text-xs text-slate-500 mt-0.5">استعادة قاعدة البيانات من نسخة سابقة</p>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <div class="flex items-start gap-3 p-3 rounded-xl bg-blue-50 border border-blue-100">
+              <svg class="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+              <div>
+                <p class="text-xs font-bold text-blue-800">كيفية الاستعادة</p>
+                <p class="text-xs text-blue-600 mt-1 leading-relaxed">اختر "استعادة" من جدول النسخ أدناه. سيتم إنشاء نسخة أمان تلقائية قبل الاستعادة.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
+              <svg class="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+              <div>
+                <p class="text-xs font-bold text-amber-800">ملاحظات مهمة</p>
+                <ul class="text-xs text-amber-600 mt-1 space-y-1 list-disc list-inside leading-relaxed">
+                  <li>الاستعادة متاحة فقط للمدير العام (Superuser)</li>
+                  <li>يتم دعم جميع الأنواع: SQL, Custom (pg_dump), JSON</li>
+                  <li>نسخ JSON تتم استعادتها عبر Django loaddata</li>
+                  <li>نسخ SQL/Custom تحتاج أدوات PostgreSQL Client</li>
+                </ul>
+              </div>
+            </div>
+            <div class="flex items-start gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+              <svg class="w-5 h-5 text-emerald-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+              <div>
+                <p class="text-xs font-bold text-emerald-800">النسخ البديل (Django JSON)</p>
+                <p class="text-xs text-emerald-600 mt-1 leading-relaxed">إذا لم يكن pg_dump متوفراً، يتم استخدام Django dumpdata تلقائياً لإنشاء نسخة JSON قابلة للاستعادة.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Backup List -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 bg-gradient-to-l from-indigo-50 to-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          سجل النسخ الاحتياطية ({{ backup_count }})
+        </h2>
+        <div class="flex items-center gap-2">
+          <input type="text" x-model="searchQuery" placeholder="بحث في النسخ..." class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 w-48">
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-slate-100 bg-slate-50/50">
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">#</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">اسم الملف</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">الحجم</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">النوع</th>
+              <th class="text-right px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">التاريخ</th>
+              <th class="text-center px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50">
+            {% for backup in backups %}
+            <tr class="backup-row hover:bg-indigo-50/30 transition-colors" x-show="!searchQuery || '{{ backup.name|escapejs }}'.toLowerCase().includes(searchQuery.toLowerCase())">
+              <td class="px-5 py-4 text-slate-400 font-mono text-xs">{{ forloop.counter }}</td>
+              <td class="px-5 py-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl {% if backup.format == 'zip' %}bg-violet-50{% elif backup.format == 'json' %}bg-amber-50{% elif backup.compressed %}bg-emerald-50{% else %}bg-blue-50{% endif %} flex items-center justify-center flex-shrink-0">
+                    {% if backup.format == 'zip' %}
+                    <svg class="w-5 h-5 text-violet-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+                    {% elif backup.format == 'json' %}
+                    <svg class="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/></svg>
+                    {% elif backup.compressed %}
+                    <svg class="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+                    {% else %}
+                    <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                    {% endif %}
+                  </div>
+                  <div>
+                    <p class="font-semibold text-slate-900 text-sm" dir="ltr">{{ backup.name }}</p>
+                    <div class="flex items-center gap-2 mt-0.5">
+                      {% if backup.has_media %}
+                      <span class="text-[10px] font-medium text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded">📎 ميديا</span>
+                      {% endif %}
+                      {% if backup.compressed %}
+                      <span class="text-[10px] font-medium text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">مضغوط</span>
+                      {% endif %}
+                      {% if 'uploaded_' in backup.name %}
+                      <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">مرفوع</span>
+                      {% endif %}
+                      {% if 'pre_restore_' in backup.name %}
+                      <span class="text-[10px] font-medium text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">نسخة أمان</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="px-5 py-4">
+                <span class="font-bold text-slate-900">{{ backup.size_display }}</span>
+              </td>
+              <td class="px-5 py-4">
+                <span class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-medium {% if backup.format == 'zip' %}bg-violet-100 text-violet-700{% elif backup.format == 'custom' %}bg-purple-100 text-purple-700{% elif backup.format == 'json' %}bg-amber-100 text-amber-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+                  {% if backup.format == 'zip' %}ZIP{% elif backup.format == 'custom' %}Custom{% elif backup.format == 'json' %}JSON{% else %}SQL{% endif %}
+                </span>
+              </td>
+              <td class="px-5 py-4">
+                <p class="text-slate-900 font-medium">{{ backup.created_at|date:"Y/m/d" }}</p>
+                <p class="text-xs text-slate-400">{{ backup.created_at|date:"H:i:s" }}</p>
+              </td>
+              <td class="px-5 py-4 text-center">
+                <div class="flex items-center justify-center gap-1.5">
+                  <a href="{% url 'settings_app:backup_download' filename=backup.name %}" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors" title="تحميل">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    تحميل
+                  </a>
+                  <button @click="restoreName = '{{ backup.name|escapejs }}'; showRestoreModal = true" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-amber-700 bg-amber-50 rounded-lg hover:bg-amber-100 transition-colors" title="استعادة">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+                    استعادة
+                  </button>
+                  <button @click="deleteName = '{{ backup.name|escapejs }}'; showDeleteModal = true" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-red-50 rounded-lg hover:bg-red-100 transition-colors" title="حذف">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                    حذف
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="px-5 py-16 text-center">
+                <div class="flex flex-col items-center">
+                  <div class="w-20 h-20 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+                    <svg class="w-10 h-10 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z"/></svg>
+                  </div>
+                  <p class="text-slate-600 font-bold text-base">لا توجد نسخ احتياطية</p>
+                  <p class="text-slate-400 text-sm mt-1">أنشئ أول نسخة احتياطية أو ارفع نسخة خارجية</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================== TAB 3: SECURITY ========================== -->
+  <div x-show="activeTab === 'security'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+
+    <!-- Security Status Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 mb-8">
+
+      <!-- Password Encryption -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5">
+        <div class="flex items-start justify-between mb-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+          </div>
+          {% if pg_stats.password_encryption == 'scram-sha-256' %}
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold">
+            <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full pulse-dot"></span>
+            آمن
+          </span>
+          {% else %}
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-100 text-amber-700 rounded-full text-xs font-bold">
+            <span class="w-1.5 h-1.5 bg-amber-500 rounded-full pulse-dot"></span>
+            يحتاج تحسين
+          </span>
+          {% endif %}
+        </div>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">تشفير كلمات المرور</h3>
+        <p class="text-xs text-slate-500 mb-3">الطريقة الحالية: <span class="font-bold text-slate-700" dir="ltr">{{ pg_stats.password_encryption|default:"—" }}</span></p>
+        {% if pg_stats.password_encryption != 'scram-sha-256' %}
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+          <p class="text-xs text-amber-700 font-medium">يُنصح بتفعيل <span dir="ltr" class="font-bold">SCRAM-SHA-256</span> للحصول على أقوى مستوى تشفير. قم بتعديل <span dir="ltr" class="font-mono">postgresql.conf</span>:</p>
+          <code class="block mt-2 bg-amber-100 rounded p-2 text-xs font-mono" dir="ltr">password_encryption = 'scram-sha-256'</code>
+        </div>
+        {% else %}
+        <p class="text-xs text-emerald-600 font-medium">أقوى مستوى تشفير مفعّل ✓</p>
+        {% endif %}
+      </div>
+
+      <!-- SSL -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5">
+        <div class="flex items-start justify-between mb-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br {% if pg_stats.ssl_enabled %}from-emerald-400 to-emerald-600{% else %}from-red-400 to-red-600{% endif %} flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+          </div>
+          {% if pg_stats.ssl_enabled %}
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold">
+            <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full pulse-dot"></span>
+            مفعّل
+          </span>
+          {% else %}
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold">
+            <span class="w-1.5 h-1.5 bg-red-500 rounded-full pulse-dot"></span>
+            معطّل
+          </span>
+          {% endif %}
+        </div>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">اتصال SSL/TLS</h3>
+        <p class="text-xs text-slate-500 mb-3">تشفير الاتصال بين التطبيق وقاعدة البيانات</p>
+        {% if not pg_stats.ssl_enabled %}
+        <div class="bg-red-50 border border-red-200 rounded-lg p-3">
+          <p class="text-xs text-red-700 font-medium">يُنصح بشدة بتفعيل SSL لتشفير البيانات أثناء النقل. أضف في <span dir="ltr" class="font-mono">postgresql.conf</span>:</p>
+          <code class="block mt-2 bg-red-100 rounded p-2 text-xs font-mono" dir="ltr">ssl = on<br>ssl_cert_file = 'server.crt'<br>ssl_key_file = 'server.key'</code>
+        </div>
+        {% else %}
+        <p class="text-xs text-emerald-600 font-medium">الاتصال مشفّر بـ SSL ✓</p>
+        {% endif %}
+      </div>
+
+      <!-- WAL Archiving -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5">
+        <div class="flex items-start justify-between mb-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br {% if pg_stats.archive_mode == 'on' %}from-emerald-400 to-emerald-600{% else %}from-amber-400 to-amber-600{% endif %} flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 {% if pg_stats.archive_mode == 'on' %}bg-emerald-100 text-emerald-700{% else %}bg-amber-100 text-amber-700{% endif %} rounded-full text-xs font-bold">
+            {{ pg_stats.archive_mode|default:"—" }}
+          </span>
+        </div>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">WAL Archiving (PITR)</h3>
+        <p class="text-xs text-slate-500 mb-3">مستوى WAL: <span class="font-bold" dir="ltr">{{ pg_stats.wal_level|default:"—" }}</span></p>
+        {% if pg_stats.archive_mode != 'on' %}
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+          <p class="text-xs text-amber-700 font-medium">لتفعيل Point-In-Time Recovery:</p>
+          <code class="block mt-2 bg-amber-100 rounded p-2 text-xs font-mono" dir="ltr">wal_level = replica<br>archive_mode = on<br>archive_command = 'cp %p /archive/%f'</code>
+        </div>
+        {% else %}
+        <p class="text-xs text-emerald-600 font-medium">WAL Archiving مفعّل — يمكن استعادة لنقطة زمنية محددة ✓</p>
+        {% endif %}
+      </div>
+
+    </div>
+
+    <!-- Security Best Practices Checklist -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        قائمة التحقق من الأمان
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="flex items-start gap-3 p-3 rounded-xl {% if pg_stats.password_encryption == 'scram-sha-256' %}bg-emerald-50 border border-emerald-200{% else %}bg-amber-50 border border-amber-200{% endif %}">
+          <div class="w-6 h-6 rounded-full {% if pg_stats.password_encryption == 'scram-sha-256' %}bg-emerald-500{% else %}bg-amber-500{% endif %} flex items-center justify-center flex-shrink-0 mt-0.5">
+            {% if pg_stats.password_encryption == 'scram-sha-256' %}
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            {% else %}
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+            {% endif %}
+          </div>
+          <div>
+            <p class="text-sm font-bold {% if pg_stats.password_encryption == 'scram-sha-256' %}text-emerald-800{% else %}text-amber-800{% endif %}">SCRAM-SHA-256 مصادقة قوية</p>
+            <p class="text-xs {% if pg_stats.password_encryption == 'scram-sha-256' %}text-emerald-600{% else %}text-amber-600{% endif %} mt-0.5">منع استخدام MD5 الضعيف واستبداله بتشفير أقوى</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 p-3 rounded-xl {% if pg_stats.ssl_enabled %}bg-emerald-50 border border-emerald-200{% else %}bg-red-50 border border-red-200{% endif %}">
+          <div class="w-6 h-6 rounded-full {% if pg_stats.ssl_enabled %}bg-emerald-500{% else %}bg-red-500{% endif %} flex items-center justify-center flex-shrink-0 mt-0.5">
+            {% if pg_stats.ssl_enabled %}
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            {% else %}
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            {% endif %}
+          </div>
+          <div>
+            <p class="text-sm font-bold {% if pg_stats.ssl_enabled %}text-emerald-800{% else %}text-red-800{% endif %}">SSL/TLS تشفير الاتصال</p>
+            <p class="text-xs {% if pg_stats.ssl_enabled %}text-emerald-600{% else %}text-red-600{% endif %} mt-0.5">تشفير البيانات المنقولة بين التطبيق وقاعدة البيانات</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 p-3 rounded-xl bg-blue-50 border border-blue-200">
+          <div class="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-blue-800">فصل المستخدمين (Least Privilege)</p>
+            <p class="text-xs text-blue-600 mt-0.5">استخدم مستخدمين منفصلين: admin للإدارة، app للتطبيق، readonly للتقارير</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 p-3 rounded-xl bg-blue-50 border border-blue-200">
+          <div class="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-blue-800">pg_hba.conf — تقييد IP</p>
+            <p class="text-xs text-blue-600 mt-0.5">اسمح فقط لعناوين IP المحددة بالاتصال وامنع الاتصال من الشبكة العامة</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 p-3 rounded-xl bg-blue-50 border border-blue-200">
+          <div class="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-blue-800">Prepared Statements</p>
+            <p class="text-xs text-blue-600 mt-0.5">Django ORM يستخدم Parameterized Queries تلقائياً لمنع SQL Injection ✓</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 p-3 rounded-xl {% if pg_stats.archive_mode == 'on' %}bg-emerald-50 border border-emerald-200{% else %}bg-amber-50 border border-amber-200{% endif %}">
+          <div class="w-6 h-6 rounded-full {% if pg_stats.archive_mode == 'on' %}bg-emerald-500{% else %}bg-amber-500{% endif %} flex items-center justify-center flex-shrink-0 mt-0.5">
+            {% if pg_stats.archive_mode == 'on' %}
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            {% else %}
+            <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+            {% endif %}
+          </div>
+          <div>
+            <p class="text-sm font-bold {% if pg_stats.archive_mode == 'on' %}text-emerald-800{% else %}text-amber-800{% endif %}">WAL Archiving</p>
+            <p class="text-xs {% if pg_stats.archive_mode == 'on' %}text-emerald-600{% else %}text-amber-600{% endif %} mt-0.5">تسجيل كل التغييرات لاستعادة نقطة زمنية دقيقة (PITR)</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================== TAB 4: PERFORMANCE ========================== -->
+  <div x-show="activeTab === 'performance'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+
+    <!-- Performance Stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500">نسبة Cache Hit</p>
+            <p class="text-2xl font-extrabold {% if pg_stats.cache_hit_ratio >= 95 %}text-emerald-600{% elif pg_stats.cache_hit_ratio >= 80 %}text-amber-600{% else %}text-red-600{% endif %}">{{ pg_stats.cache_hit_ratio|default:"0" }}%</p>
+          </div>
+        </div>
+        <div class="mt-3 w-full bg-slate-100 rounded-full h-2">
+          <div class="progress-bar h-2 rounded-full {% if pg_stats.cache_hit_ratio >= 95 %}bg-emerald-500{% elif pg_stats.cache_hit_ratio >= 80 %}bg-amber-500{% else %}bg-red-500{% endif %}" style="width: {{ pg_stats.cache_hit_ratio|default:0 }}%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500">إجمالي Commits</p>
+            <p class="text-2xl font-extrabold text-slate-900">{{ pg_stats.total_commits|default:"0"|intcomma }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-red-400 to-red-600 flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500">إجمالي Rollbacks</p>
+            <p class="text-2xl font-extrabold text-slate-900">{{ pg_stats.total_rollbacks|default:"0"|intcomma }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-5 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-400 to-violet-600 flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500">الاتصالات الخاملة</p>
+            <p class="text-2xl font-extrabold text-slate-900">{{ pg_stats.idle_connections|default:"0" }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Configuration -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <!-- Memory Config -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+          <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25zm.75-12h9v9h-9v-9z"/></svg>
+          إعدادات الذاكرة
+        </h3>
+        <div class="space-y-3">
+          <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+            <span class="text-sm text-slate-600">shared_buffers</span>
+            <span class="text-sm font-bold text-slate-900 bg-white px-3 py-1 rounded-lg border" dir="ltr">{{ pg_stats.shared_buffers|default:"—" }}</span>
+          </div>
+          <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+            <span class="text-sm text-slate-600">work_mem</span>
+            <span class="text-sm font-bold text-slate-900 bg-white px-3 py-1 rounded-lg border" dir="ltr">{{ pg_stats.work_mem|default:"—" }}</span>
+          </div>
+          <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+            <span class="text-sm text-slate-600">effective_cache_size</span>
+            <span class="text-sm font-bold text-slate-900 bg-white px-3 py-1 rounded-lg border" dir="ltr">{{ pg_stats.effective_cache_size|default:"—" }}</span>
+          </div>
+        </div>
+        <div class="mt-4 p-3 bg-indigo-50 border border-indigo-200 rounded-xl">
+          <p class="text-xs text-indigo-700 font-medium">💡 القيم المُوصى بها:</p>
+          <ul class="text-xs text-indigo-600 mt-1 space-y-1 list-disc list-inside" dir="ltr">
+            <li>shared_buffers = 25% of RAM</li>
+            <li>work_mem = 64MB (لأحمال متوسطة)</li>
+            <li>effective_cache_size = 75% of RAM</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Top Tables -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+          <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m0 0v.008h-.008v-.008zm0 0h.008v.008h-.008v-.008zm0 0c0 .621-.504 1.125-1.125 1.125"/></svg>
+          أكبر الجداول (صفوف نشطة)
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="border-b border-slate-100">
+                <th class="text-right px-3 py-2 text-slate-500 font-semibold">الجدول</th>
+                <th class="text-right px-3 py-2 text-slate-500 font-semibold">صفوف نشطة</th>
+                <th class="text-right px-3 py-2 text-slate-500 font-semibold">صفوف ميتة</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-50">
+              {% for t in pg_stats.top_tables %}
+              <tr class="hover:bg-slate-50">
+                <td class="px-3 py-2 font-mono text-slate-900 font-medium" dir="ltr">{{ t.name }}</td>
+                <td class="px-3 py-2 text-slate-700">{{ t.live_tuples|intcomma }}</td>
+                <td class="px-3 py-2 {% if t.dead_tuples > 1000 %}text-red-600 font-bold{% else %}text-slate-500{% endif %}">{{ t.dead_tuples|intcomma }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="3" class="px-3 py-4 text-center text-slate-400">لا توجد بيانات</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================== TAB 5: MONITORING ========================== -->
+  <div x-show="activeTab === 'monitoring'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <!-- Connections Gauge -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+          <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/></svg>
+          مراقبة الاتصالات
+        </h3>
+        <div class="flex items-center justify-center mb-6">
+          <div class="relative">
+            <svg class="stat-ring" viewBox="0 0 120 120" style="width: 140px; height: 140px;">
+              <circle cx="60" cy="60" r="50" stroke="#e2e8f0" stroke-width="10" fill="none"/>
+              <circle cx="60" cy="60" r="50" stroke="#6366f1" stroke-width="10" fill="none"
+                stroke-dasharray="314" stroke-dashoffset="{{ pg_stats.active_connections|default:0 }}"
+                style="stroke-dashoffset: calc(314 - (314 * {{ pg_stats.active_connections|default:0 }} / {{ pg_stats.max_connections|default:100 }})); transform: rotate(-90deg); transform-origin: center;"
+              />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="text-2xl font-extrabold text-slate-900">{{ pg_stats.active_connections|default:"0" }}</span>
+              <span class="text-xs text-slate-500">من {{ pg_stats.max_connections|default:"100" }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="text-center p-3 bg-indigo-50 rounded-xl">
+            <p class="text-lg font-bold text-indigo-600">{{ pg_stats.active_connections|default:"0" }}</p>
+            <p class="text-xs text-slate-500">نشطة</p>
+          </div>
+          <div class="text-center p-3 bg-amber-50 rounded-xl">
+            <p class="text-lg font-bold text-amber-600">{{ pg_stats.idle_connections|default:"0" }}</p>
+            <p class="text-xs text-slate-500">خاملة</p>
+          </div>
+          <div class="text-center p-3 bg-slate-100 rounded-xl">
+            <p class="text-lg font-bold text-slate-600">{{ pg_stats.max_connections|default:"100" }}</p>
+            <p class="text-xs text-slate-500">الحد الأقصى</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cache Performance -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+          <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+          أداء الذاكرة المؤقتة
+        </h3>
+
+        <div class="flex items-center justify-center mb-6">
+          <div class="relative">
+            <svg style="width: 140px; height: 140px;" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" stroke="#e2e8f0" stroke-width="10" fill="none"/>
+              <circle cx="60" cy="60" r="50"
+                stroke="{% if pg_stats.cache_hit_ratio >= 95 %}#10b981{% elif pg_stats.cache_hit_ratio >= 80 %}#f59e0b{% else %}#ef4444{% endif %}"
+                stroke-width="10" fill="none"
+                stroke-dasharray="314"
+                style="stroke-dashoffset: calc(314 - (314 * {{ pg_stats.cache_hit_ratio|default:0 }} / 100)); transform: rotate(-90deg); transform-origin: center; stroke-linecap: round;"
+              />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="text-2xl font-extrabold {% if pg_stats.cache_hit_ratio >= 95 %}text-emerald-600{% elif pg_stats.cache_hit_ratio >= 80 %}text-amber-600{% else %}text-red-600{% endif %}">{{ pg_stats.cache_hit_ratio|default:"0" }}%</span>
+              <span class="text-xs text-slate-500">Cache Hit</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between p-3 bg-emerald-50 rounded-xl">
+            <span class="text-sm text-slate-600">Commits (ناجحة)</span>
+            <span class="text-sm font-bold text-emerald-700">{{ pg_stats.total_commits|default:"0"|intcomma }}</span>
+          </div>
+          <div class="flex items-center justify-between p-3 bg-red-50 rounded-xl">
+            <span class="text-sm text-slate-600">Rollbacks (فاشلة)</span>
+            <span class="text-sm font-bold text-red-700">{{ pg_stats.total_rollbacks|default:"0"|intcomma }}</span>
+          </div>
+        </div>
+
+        {% if pg_stats.cache_hit_ratio < 95 %}
+        <div class="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+          <p class="text-xs text-amber-700 font-medium">💡 نسبة Cache Hit أقل من 95%. قم بزيادة <span dir="ltr" class="font-mono">shared_buffers</span> لتحسين الأداء.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Recommended Tools -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17l-5.1-5.1m0 0L11.42 4.97m-5.1 5.1h11.76M4.02 19.5h15.96"/></svg>
+        أدوات المراقبة المقترحة
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200">
+          <div class="w-10 h-10 rounded-lg bg-blue-500 flex items-center justify-center mb-3">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375"/></svg>
+          </div>
+          <h4 class="text-sm font-bold text-blue-800" dir="ltr">PgBouncer</h4>
+          <p class="text-xs text-blue-600 mt-1">Connection Pooling لتحسين أداء الاتصالات وتقليل الحمل</p>
+        </div>
+        <div class="p-4 bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl border border-orange-200">
+          <div class="w-10 h-10 rounded-lg bg-orange-500 flex items-center justify-center mb-3">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z"/></svg>
+          </div>
+          <h4 class="text-sm font-bold text-orange-800" dir="ltr">Prometheus + Grafana</h4>
+          <p class="text-xs text-orange-600 mt-1">مراقبة متقدمة مع لوحات تحكم وتنبيهات فورية</p>
+        </div>
+        <div class="p-4 bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200">
+          <div class="w-10 h-10 rounded-lg bg-purple-500 flex items-center justify-center mb-3">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+          </div>
+          <h4 class="text-sm font-bold text-purple-800" dir="ltr">Patroni</h4>
+          <p class="text-xs text-purple-600 mt-1">High Availability مع Failover تلقائي عند سقوط السيرفر</p>
+        </div>
+        <div class="p-4 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl border border-emerald-200">
+          <div class="w-10 h-10 rounded-lg bg-emerald-500 flex items-center justify-center mb-3">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+          </div>
+          <h4 class="text-sm font-bold text-emerald-800" dir="ltr">pg_basebackup</h4>
+          <p class="text-xs text-emerald-600 mt-1">نسخ احتياطي على مستوى الملفات لاستعادة أسرع</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================== TAB 6: SETTINGS ========================== -->
+  <div x-show="activeTab === 'settings'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0">
+
+    <form @submit.prevent="saveSettings()" class="space-y-6">
+      {% csrf_token %}
+
+      <!-- Backup Settings -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+          <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          إعدادات النسخ الاحتياطي
+        </h3>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Auto Backup Toggle -->
+          <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+            <div>
+              <p class="text-sm font-bold text-slate-900">النسخ الاحتياطي التلقائي</p>
+              <p class="text-xs text-slate-500 mt-0.5">إنشاء نسخ احتياطية تلقائية بشكل دوري</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" name="auto_backup_enabled" x-model="settings.autoBackup" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+          </div>
+
+          <!-- Compression Toggle -->
+          <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+            <div>
+              <p class="text-sm font-bold text-slate-900">ضغط النسخ الاحتياطية</p>
+              <p class="text-xs text-slate-500 mt-0.5">ضغط gzip لتقليل حجم النسخ</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" name="backup_compression" x-model="settings.compression" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+          </div>
+
+          <!-- Include Media -->
+          <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+            <div>
+              <p class="text-sm font-bold text-slate-900">تضمين الملفات المرفقة</p>
+              <p class="text-xs text-slate-500 mt-0.5">تضمين ملفات الوسائط (المستندات، الصور) في النسخة</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" name="backup_include_media" x-model="settings.includeMedia" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+          </div>
+
+          <!-- Interval -->
+          <div class="p-4 bg-slate-50 rounded-xl">
+            <label class="text-sm font-bold text-slate-900 block mb-2">فترة النسخ الاحتياطي (ساعات)</label>
+            <select name="backup_interval_hours" x-model="settings.interval" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="1">كل ساعة</option>
+              <option value="6">كل 6 ساعات</option>
+              <option value="12">كل 12 ساعة</option>
+              <option value="24">يومياً</option>
+              <option value="168">أسبوعياً</option>
+            </select>
+          </div>
+
+          <!-- Retention -->
+          <div class="p-4 bg-slate-50 rounded-xl">
+            <label class="text-sm font-bold text-slate-900 block mb-2">مدة الاحتفاظ بالنسخ (أيام)</label>
+            <select name="backup_retention_days" x-model="settings.retention" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="7">7 أيام</option>
+              <option value="14">14 يوم</option>
+              <option value="30">30 يوم</option>
+              <option value="60">60 يوم</option>
+              <option value="90">90 يوم</option>
+              <option value="365">سنة كاملة</option>
+            </select>
+          </div>
+
+          <!-- Max Count -->
+          <div class="p-4 bg-slate-50 rounded-xl">
+            <label class="text-sm font-bold text-slate-900 block mb-2">الحد الأقصى لعدد النسخ</label>
+            <input type="number" name="backup_max_count" x-model="settings.maxCount" min="5" max="500" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+        </div>
+
+        <div class="mt-6 flex items-center justify-end gap-3">
+          <button type="submit" :disabled="saving" class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-l from-indigo-600 to-purple-600 text-white text-sm font-bold rounded-xl hover:from-indigo-700 hover:to-purple-700 transition-all shadow-lg shadow-indigo-500/25 disabled:opacity-50">
+            <svg x-show="!saving" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            <svg x-show="saving" class="w-4 h-4 spin-slow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+            <span x-text="saving ? 'جاري الحفظ...' : 'حفظ الإعدادات'"></span>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- PostgreSQL Config Tips -->
+    <div class="mt-6 bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
+      <h3 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+        <svg class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/></svg>
+        نصائح لتأمين وتحسين postgresql.conf
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+
+        <!-- Security -->
+        <div class="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl border border-emerald-200 p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+            </div>
+            <h4 class="text-sm font-bold text-emerald-800">الأمان (Security)</h4>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">password_encryption</span>
+              <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded" dir="ltr">scram-sha-256</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">ssl</span>
+              <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">ssl_cert_file</span>
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">server.crt</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">ssl_key_file</span>
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">server.key</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Performance -->
+        <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-blue-500 flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+            </div>
+            <h4 class="text-sm font-bold text-blue-800">الأداء (Performance)</h4>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">shared_buffers</span>
+              <span class="text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded" dir="ltr">256MB</span>
+            </div>
+            <div class="bg-white/50 rounded-lg px-3 py-1">
+              <span class="text-[10px] text-slate-500">25% من حجم الذاكرة RAM</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">work_mem</span>
+              <span class="text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded" dir="ltr">64MB</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">effective_cache_size</span>
+              <span class="text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded" dir="ltr">768MB</span>
+            </div>
+            <div class="bg-white/50 rounded-lg px-3 py-1">
+              <span class="text-[10px] text-slate-500">75% من حجم الذاكرة RAM</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">maintenance_work_mem</span>
+              <span class="text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded" dir="ltr">128MB</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- WAL & Recovery -->
+        <div class="bg-gradient-to-br from-violet-50 to-violet-100 rounded-xl border border-violet-200 p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-violet-500 flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+            </div>
+            <h4 class="text-sm font-bold text-violet-800">WAL والاستعادة</h4>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">wal_level</span>
+              <span class="text-xs font-bold text-violet-700 bg-violet-100 px-2 py-0.5 rounded" dir="ltr">replica</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">archive_mode</span>
+              <span class="text-xs font-bold text-violet-700 bg-violet-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">max_wal_size</span>
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">1GB</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">min_wal_size</span>
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">80MB</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Integrity -->
+        <div class="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl border border-amber-200 p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+            </div>
+            <h4 class="text-sm font-bold text-amber-800">سلامة البيانات</h4>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">fsync</span>
+              <span class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">synchronous_commit</span>
+              <span class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">full_page_writes</span>
+              <span class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monitoring -->
+        <div class="bg-gradient-to-br from-rose-50 to-rose-100 rounded-xl border border-rose-200 p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-rose-500 flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z"/></svg>
+            </div>
+            <h4 class="text-sm font-bold text-rose-800">المراقبة (Monitoring)</h4>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">shared_preload_libraries</span>
+              <span class="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded" dir="ltr">pg_stat_statements</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">log_min_duration_statement</span>
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">1000</span>
+            </div>
+            <div class="bg-white/50 rounded-lg px-3 py-1">
+              <span class="text-[10px] text-slate-500">تسجيل الاستعلامات التي تتجاوز 1 ثانية</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">log_connections</span>
+              <span class="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">log_disconnections</span>
+              <span class="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Autovacuum -->
+        <div class="bg-gradient-to-br from-cyan-50 to-cyan-100 rounded-xl border border-cyan-200 p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-cyan-500 flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3"/></svg>
+            </div>
+            <h4 class="text-sm font-bold text-cyan-800">التنظيف التلقائي</h4>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">autovacuum</span>
+              <span class="text-xs font-bold text-cyan-700 bg-cyan-100 px-2 py-0.5 rounded" dir="ltr">on</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">autovacuum_max_workers</span>
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">3</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/70 rounded-lg px-3 py-2">
+              <span class="text-xs font-mono text-slate-700" dir="ltr">autovacuum_naptime</span>
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded" dir="ltr">1min</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Restore Modal -->
+  <div x-show="showRestoreModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+    <div class="flex items-center justify-center min-h-screen px-4">
+      <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showRestoreModal = false"></div>
+      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 z-10 text-center">
+        <div class="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center mx-auto mb-4">
+          <svg class="w-8 h-8 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 mb-2">تأكيد استعادة النسخة الاحتياطية</h3>
+        <p class="text-sm text-slate-500 mb-1">سيتم استعادة البيانات من هذه النسخة:</p>
+        <p class="text-sm font-bold text-indigo-600 mb-3" x-text="restoreName" dir="ltr"></p>
+
+        <div x-show="restoreName && restoreName.endsWith('.zip')" class="bg-violet-50 border border-violet-200 rounded-xl p-3 mb-3">
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" x-model="restoreMedia" class="rounded text-violet-600 focus:ring-violet-400">
+            <div class="text-right">
+              <span class="text-xs font-bold text-violet-800">استعادة ملفات الميديا</span>
+              <p class="text-[10px] text-violet-600 mt-0.5">ملفات PDF، مستندات القضايا، الصور، واللوجو</p>
+            </div>
+          </label>
+        </div>
+
+        <div class="bg-red-50 border border-red-200 rounded-xl p-3 mb-5">
+          <p class="text-xs text-red-700 font-bold">تحذير: سيتم إنشاء نسخة أمان تلقائية قبل الاستعادة. ومع ذلك، سيتم استبدال جميع البيانات الحالية!</p>
+        </div>
+        <form method="post" :action="'{% url 'settings_app:backup_restore' filename='__placeholder__' %}'.replace('__placeholder__', restoreName)" class="flex items-center justify-center gap-3">
+          {% csrf_token %}
+          <input type="hidden" name="restore_media" :value="restoreMedia ? 'on' : 'off'">
+          <button type="button" @click="showRestoreModal = false" class="px-5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">إلغاء</button>
+          <button type="submit" class="px-5 py-2.5 text-sm font-bold text-white bg-amber-600 rounded-xl hover:bg-amber-700 transition-colors shadow-lg shadow-amber-500/25">استعادة النسخة</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Modal -->
+  <div x-show="showDeleteModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+    <div class="flex items-center justify-center min-h-screen px-4">
+      <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showDeleteModal = false"></div>
+      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 z-10 text-center">
+        <div class="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+          <svg class="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 mb-2">تأكيد حذف النسخة</h3>
+        <p class="text-sm text-slate-500 mb-1">هل أنت متأكد من حذف هذه النسخة الاحتياطية؟</p>
+        <p class="text-sm font-bold text-slate-700 mb-5" x-text="deleteName" dir="ltr"></p>
+        <form method="post" :action="'{% url 'settings_app:backup_delete' filename='__placeholder__' %}'.replace('__placeholder__', deleteName)" class="flex items-center justify-center gap-3">
+          {% csrf_token %}
+          <button type="button" @click="showDeleteModal = false" class="px-5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl hover:bg-slate-200 transition-colors">إلغاء</button>
+          <button type="submit" class="px-5 py-2.5 text-sm font-bold text-white bg-red-600 rounded-xl hover:bg-red-700 transition-colors shadow-lg shadow-red-500/25">حذف النسخة</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Toast -->
+  <div x-show="showToast" x-cloak x-transition:enter="transition ease-out duration-300 transform" x-transition:enter-start="translate-y-4 opacity-0" x-transition:enter-end="translate-y-0 opacity-100" x-transition:leave="transition ease-in duration-200 transform" x-transition:leave-start="translate-y-0 opacity-100" x-transition:leave-end="translate-y-4 opacity-0" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+    <div class="flex items-center gap-3 px-6 py-3 bg-emerald-600 text-white rounded-xl shadow-2xl shadow-emerald-500/30">
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span x-text="toastMessage" class="font-medium text-sm"></span>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function backupManager() {
+  return {
+    activeTab: 'overview',
+    showRestoreModal: false,
+    showDeleteModal: false,
+    restoreName: '',
+    restoreMedia: true,
+    deleteName: '',
+    searchQuery: '',
+    backupFormat: 'sql',
+    includeMedia: {{ office.backup_include_media|yesno:"true,false" }},
+    creating: false,
+    saving: false,
+    refreshing: false,
+    showToast: false,
+    toastMessage: '',
+    settings: {
+      autoBackup: {{ office.auto_backup_enabled|yesno:"true,false" }},
+      compression: {{ office.backup_compression|yesno:"true,false" }},
+      includeMedia: {{ office.backup_include_media|yesno:"true,false" }},
+      interval: '{{ office.backup_interval_hours|default:"24" }}',
+      retention: '{{ office.backup_retention_days|default:"30" }}',
+      maxCount: '{{ office.backup_max_count|default:"50" }}',
+    },
+
+    toast(msg) {
+      this.toastMessage = msg;
+      this.showToast = true;
+      setTimeout(() => this.showToast = false, 3000);
+    },
+
+    async saveSettings() {
+      this.saving = true;
+      try {
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+        if (this.settings.autoBackup) formData.append('auto_backup_enabled', 'on');
+        if (this.settings.compression) formData.append('backup_compression', 'on');
+        if (this.settings.includeMedia) formData.append('backup_include_media', 'on');
+        formData.append('backup_interval_hours', this.settings.interval);
+        formData.append('backup_retention_days', this.settings.retention);
+        formData.append('backup_max_count', this.settings.maxCount);
+
+        const resp = await fetch('{% url "settings_app:backup_settings_update" %}', {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          body: formData,
+        });
+        const data = await resp.json();
+        this.toast(data.message || 'تم الحفظ بنجاح');
+      } catch (e) {
+        this.toast('خطأ في حفظ الإعدادات');
+      }
+      this.saving = false;
+    },
+
+    async refreshHealth() {
+      this.refreshing = true;
+      try {
+        const resp = await fetch('{% url "settings_app:db_health" %}');
+        const data = await resp.json();
+        this.toast('تم تحديث البيانات');
+        setTimeout(() => location.reload(), 500);
+      } catch (e) {
+        this.toast('خطأ في تحديث البيانات');
+      }
+      this.refreshing = false;
+    },
+  };
+}
+</script>
+{% endblock %}
